@@ -87,6 +87,13 @@
     font-variant-numeric: tabular-nums;
     color: rgba(var(--v-theme-on-surface),.65);
   }
+  &__viewport-frame {
+    position: relative;
+    display: flex;
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+  }
   &__viewport {
     overflow: auto;
     flex: 1;

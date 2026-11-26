@@ -22,6 +22,29 @@ for (const layout of ['Classic', 'Centered', 'Free Positions']) {
   });
 }
 
+for (const width of [390, 1440]) {
+  test(`new talent tree keeps its starting prompt in view at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 1000 });
+    await setup(page, 'dark', 'creator', false, { talents: true });
+    await page.getByRole('button', { name: 'Room settings', exact: true }).click();
+    await navigate(page, 'Talent Trees');
+    await page.getByRole('button', { name: 'Add Talent Tree', exact: true }).click();
+    await page.getByRole('button', { name: 'Classic', exact: true }).click();
+    const editor = page.getByRole('dialog', { name: 'Talent Tree Editor', exact: true });
+    const viewport = editor.locator('.talent-canvas__viewport');
+    const card = editor.locator('.talent-canvas__empty-card');
+    await expect(editor.getByText('A new path starts here', { exact: true })).toBeInViewport();
+    await expect.poll(async () => {
+      const canvas = (await viewport.boundingBox())!, prompt = (await card.boundingBox())!;
+      return Math.min(prompt.x - canvas.x, prompt.y - canvas.y,
+        canvas.x + canvas.width - prompt.x - prompt.width,
+        canvas.y + canvas.height - prompt.y - prompt.height);
+    }).toBeGreaterThanOrEqual(0);
+    await card.getByRole('button').click();
+    await expect(page.getByRole('dialog', { name: 'Edit talent', exact: true })).toBeVisible();
+  });
+}
+
 test('talents viewer allocates, reaches maximum, reverts and refunds', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 }); const writes = await setup(page, 'dark', 'player', false, { talents: true });
   await page.getByRole('button', { name: 'Talent Trees', exact: true }).click();

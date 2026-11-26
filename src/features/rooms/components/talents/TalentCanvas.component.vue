@@ -13,6 +13,7 @@
       <v-btn color="error" variant="tonal" size="small" prepend-icon="mdi-link-off" @click="removeSelectedConnection">{{ t('talents.design.removeConnection') }}</v-btn><AppCloseButton size="x-small" @click="selectedConnection = null" />
     </div>
     <p v-if="regionId" class="pa-2">{{ t('talents.drawHint') }}</p>
+    <div class="talent-canvas__viewport-frame">
     <div ref="viewport" class="talent-canvas__viewport" tabindex="0" :aria-label="t('talents.canvas')" :class="{ 'talent-canvas__viewport--panning': isPanning }" @pointerdown="startCanvasGesture" @dblclick="createAtPointer" @contextmenu.prevent @wheel.prevent="onWheel" @keydown.esc="connectionEscape">
       <div class="talent-canvas__scroll-space" :style="{ '--talent-canvas-scroll-space-width': workspace.width + 'px', '--talent-canvas-scroll-space-height': workspace.height + 'px', '--talent-canvas-scroll-space-background-size': `${100 * zoom}px ${100 * zoom}px, ${100 * zoom}px ${100 * zoom}px, ${20 * zoom}px ${20 * zoom}px, ${20 * zoom}px ${20 * zoom}px`, '--talent-canvas-scroll-space-background-position': `${canvasPadding.x + offset.x * zoom}px ${canvasPadding.y + offset.y * zoom}px` }">
       <div class="talent-canvas__world" :style="{ '--talent-canvas-world-width': bounds.width + 'px', '--talent-canvas-world-height': bounds.height + 'px', '--talent-canvas-world-transform': `translate(${canvasPadding.x}px, ${canvasPadding.y}px) scale(${zoom})` }">
@@ -81,6 +82,7 @@
         </div>
       </div>
       </div>
+    </div>
       <div v-if="!visibleNodes.length && !decorations.length" class="talent-canvas__empty"><div class="talent-canvas__empty-card"><span><v-icon icon="mdi-source-branch" size="36" /></span><h3>{{ t(editable ? 'talents.design.blankCanvas' : 'talents.design.noVisibleTalents') }}</h3><p>{{ t(editable ? 'talents.design.blankCanvasHint' : 'talents.design.lockedCanvasHint') }}</p><v-btn v-if="editable" color="primary" variant="tonal" prepend-icon="mdi-plus" @click="emit('create')">{{ t('talents.design.placeFirstTalent') }}</v-btn></div></div>
     </div>
     <nav v-if="unlockedPaths.length" class="talent-canvas__linked-paths" :aria-label="t('talents.progression.unlockedPaths')">
