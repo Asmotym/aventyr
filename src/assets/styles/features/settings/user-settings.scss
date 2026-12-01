@@ -93,7 +93,7 @@
     margin-block: 2px;
   }
   &__navigation :deep(.v-tab--selected) {
-    background: rgba(var(--v-theme-primary), .085);
+    background: rgb(var(--v-theme-accent));
   }
   &__content {
     min-width: 0;

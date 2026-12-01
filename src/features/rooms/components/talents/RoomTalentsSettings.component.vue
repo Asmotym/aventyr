@@ -22,11 +22,17 @@
       <div class="talent-section__heading room-talents-settings__talent-gallery-heading"><v-icon icon="mdi-source-branch" /><div><h3>{{ t(archiveOpen ? 'talents.archive.title' : 'talents.design.yourTrees') }}</h3><p>{{ t(archiveOpen ? 'talents.archive.galleryHint' : 'talents.design.galleryHint') }}</p></div><v-chip size="small" variant="tonal">{{ archiveOpen ? archivedCount : snapshot.trees.length + '/50' }}</v-chip></div>
       <div class="room-talents-settings__talent-tree-grid">
         <article v-for="{ tree, depth } in orderedTrees" :key="tree.id" class="talent-tree-card" :data-depth="depth">
-          <button type="button" class="talent-tree-card__preview" :aria-label="t('talents.edit') + ': ' + tree.name" @click="edit(tree)"><TalentTreePreview :layout="tree.layout" /><span class="room-talents-settings__talent-layout-badge"><v-icon :icon="layoutIcons[tree.layout]" size="14" />{{ t('talents.layouts.' + tree.layout) }}</span></button>
+          <button type="button" class="talent-tree-card__preview" :aria-label="t('talents.edit') + ': ' + tree.name" @click="edit(tree)"><TalentTreePreview /></button>
           <div class="talent-tree-card__body"><div v-if="depth > 0" class="room-talents-settings__talent-tree-parent-path"><v-icon icon="mdi-subdirectory-arrow-right" size="14" />{{ parentPath(tree) }}</div><div class="talent-tree-card__title"><span class="room-talents-settings__talent-card-icon"><TalentImage :room-id="roomId" :image-id="tree.imageId" :icon="tree.icon" /></span><h3>{{ tree.name }}</h3></div><p>{{ tree.description || t('talents.design.noDescription') }}</p><div class="room-talents-settings__talent-tree-meta"><span><v-icon icon="mdi-star-four-points-outline" size="14" />{{ t('talents.design.talentCount', tree.nodes.length) }}</span><span><v-icon icon="mdi-layers-outline" size="14" />{{ t('talents.design.subtreeCount', tree.subtrees.length) }}</span></div></div>
           <footer class="talent-tree-card__actions"><v-btn variant="tonal" color="primary" size="small" prepend-icon="mdi-pencil-outline" :aria-label="t('talents.edit')" @click="edit(tree)">{{ t('common.edit') }}</v-btn><v-spacer /><v-menu><template #activator="{ props: menuProps }"><v-btn v-bind="menuProps" icon="mdi-export-variant" variant="text" size="small" :aria-label="t('talents.transfer.exportTree')" :title="t('talents.transfer.exportTree')" :disabled="transfer?.busy"><v-icon icon="mdi-export-variant" /></v-btn></template><v-list density="compact"><v-list-item prepend-icon="mdi-download-outline" :title="t('talents.transfer.downloadJSON')" @click="transfer?.exportTree(tree, 'download')" /><v-list-item prepend-icon="mdi-content-copy" :title="t('talents.transfer.copyJSON')" @click="transfer?.exportTree(tree, 'clipboard')" /></v-list></v-menu><v-btn icon="mdi-eye-outline" variant="text" size="small" :aria-label="t('talents.visibility')" :title="t('talents.visibility')" @click="visibilityTree = tree.id" /><v-btn v-if="tree.currency !== 'global'" icon="mdi-account-cash-outline" variant="text" size="small" :aria-label="t('talents.distribute')" :title="t('talents.distribute')" @click="distribution = tree.id" /><v-menu><template #activator="{ props: menuProps }"><v-btn v-bind="menuProps" icon="mdi-delete-outline" variant="text" size="small" :aria-label="t('talents.archive.actions')" :title="t('talents.archive.actions')" :disabled="service.state.busy" /></template><v-list density="compact"><v-list-item :prepend-icon="tree.archived ? 'mdi-archive-arrow-up-outline' : 'mdi-archive-outline'" :title="t(tree.archived ? 'talents.archive.restore' : 'talents.archive.archive')" @click="setArchived(tree.id, !tree.archived)" /><v-list-item prepend-icon="mdi-delete-outline" :title="t('talents.delete')" base-color="error" @click="requestDelete(tree.id)" /></v-list></v-menu></footer>
         </article>
-        <button v-if="!archiveOpen" type="button" class="room-talents-settings__talent-add-tile" :aria-label="t('talents.addTree')" @click="layoutDialog = true"><span><v-icon icon="mdi-plus" size="30" /></span><strong>{{ t('talents.addTree') }}</strong><small>{{ t('talents.design.addTreeHint') }}</small></button>
+        <div v-if="!archiveOpen" class="room-talents-settings__talent-add-tile">
+          <button type="button" class="room-talents-settings__talent-create-action" :aria-label="t('talents.addTree')" :disabled="service.state.busy || transfer?.busy" @click="create()"><span><v-icon icon="mdi-plus" size="30" /></span><strong>{{ t('talents.addTree') }}</strong><small>{{ t('talents.design.addTreeHint') }}</small></button>
+          <div class="room-talents-settings__talent-import-actions" role="group" :aria-label="t('talents.transfer.importTree')">
+            <v-btn variant="tonal" color="primary" prepend-icon="mdi-file-upload-outline" :disabled="service.state.busy || transfer?.busy" @click="transfer?.openFile()">{{ t('talents.transfer.fileImport') }}</v-btn>
+            <v-btn variant="outlined" prepend-icon="mdi-clipboard-text-outline" :disabled="service.state.busy || transfer?.busy" @click="transfer?.openClipboard()">{{ t('talents.transfer.clipboardImport') }}</v-btn>
+          </div>
+        </div>
       </div>
       <div v-if="archiveOpen && !archivedCount" class="talent-empty"><v-icon icon="mdi-archive-outline" size="42" /><h3>{{ t('talents.archive.empty') }}</h3></div>
     </template>
@@ -34,13 +40,8 @@
 
     <div v-if="!archiveOpen" class="room-talents-settings__talent-archives-footer"><v-btn variant="tonal" color="primary" prepend-icon="mdi-archive-outline" @click="archiveOpen = true">{{ t('talents.archive.open') }}<v-chip size="x-small" variant="flat" class="ml-2">{{ archivedCount }}</v-chip></v-btn></div>
 
-    <v-dialog v-model="layoutDialog" :fullscreen="smAndDown" max-width="820" scrollable :transition="smAndDown ? 'dialog-bottom-transition' : 'dialog-transition'" :aria-label="t('talents.chooseLayout')">
-      <v-card class="talents-ui talent-popup"><v-card-title class="talent-popup__heading"><span class="talent-popup__icon"><v-icon icon="mdi-source-branch" size="30" /></span><div><div class="talents-ui__eyebrow">{{ t('talents.addTree') }}</div><h2>{{ t('talents.chooseLayout') }}</h2></div><AppCloseButton @click="layoutDialog = false" /></v-card-title><v-divider />
-        <v-card-text class="talent-popup__body"><p class="room-talents-settings__talent-layout-intro">{{ t('talents.design.layoutHint') }}</p><div class="room-talents-settings__talent-layout-choices"><button v-for="layout in layouts" :key="layout" type="button" class="room-talents-settings__talent-layout-choice" :aria-label="t('talents.layouts.' + layout)" @click="create(layout)"><TalentTreePreview :layout="layout" /><div><v-icon :icon="layoutIcons[layout]" size="20" /><strong>{{ t('talents.layouts.' + layout) }}</strong></div><p>{{ t('talents.design.layoutDescriptions.' + layout) }}</p><span class="room-talents-settings__talent-layout-arrow"><v-icon icon="mdi-arrow-right" size="18" /></span></button></div><section class="room-talents-settings__talent-import-options"><div><v-icon icon="mdi-file-import-outline" size="24" /><span><strong>{{ t('talents.transfer.importTree') }}</strong><small>{{ t('talents.transfer.completeSettings') }}</small></span></div><v-btn variant="tonal" color="primary" prepend-icon="mdi-file-upload-outline" :disabled="service.state.busy || transfer?.busy" @click="transfer?.openFile()">{{ t('talents.transfer.fileImport') }}</v-btn><v-btn variant="outlined" prepend-icon="mdi-clipboard-text-outline" :disabled="service.state.busy || transfer?.busy" @click="transfer?.openClipboard()">{{ t('talents.transfer.clipboardImport') }}</v-btn></section></v-card-text>
-        <v-card-actions class="talent-popup__footer"><v-spacer /><v-btn variant="text" @click="layoutDialog = false">{{ t('common.cancel') }}</v-btn></v-card-actions>
-      </v-card>
-    </v-dialog>
-    <TalentTreeTransfer ref="transfer" :room-id="roomId" :user-id="userId" @imported="layoutDialog = false" />
+
+    <TalentTreeTransfer ref="transfer" :room-id="roomId" :user-id="userId" />
     <TalentEditor v-if="editing" :key="editing.id" v-model="editorOpen" :room-id="roomId" :user-id="userId" :tree="editing" />
 
     <v-dialog :model-value="!!distribution" :fullscreen="smAndDown" max-width="620" scrollable :transition="smAndDown ? 'dialog-bottom-transition' : 'dialog-transition'" :aria-label="t('talents.distribute')" @update:model-value="!$event && (distribution = null)">
@@ -63,7 +64,7 @@ import TalentTreePreview from '@/features/rooms/components/talents/TalentTreePre
 import { useI18n } from 'vue-i18n';
 import { talentRoom } from '@/features/rooms/services/talents.service';
 import { talentTreeRows, treeAccessible } from '@shared/rooms/talents';
-import { newTalentTree, type TalentTree, type TalentLayout, type TalentSettings, type TalentPlayer, type TalentResult } from '@shared/rooms/talents.types';
+import { newTalentTree, type TalentTree, type TalentSettings, type TalentPlayer, type TalentResult } from '@shared/rooms/talents.types';
 import TalentTreeTransfer from '@/features/rooms/components/talents/TalentTreeTransfer.component.vue';
 import TalentEditor from '@/features/rooms/components/talents/TalentEditor.component.vue';
 import TalentImage from '@/features/rooms/components/talents/TalentImage.component.vue';
@@ -76,13 +77,11 @@ const archivedCount = computed(() => snapshot.value?.trees.filter(tree => tree.a
 const orderedTrees = computed(() => talentTreeRows(snapshot.value?.trees.filter(tree => !!tree.archived === archiveOpen.value) ?? []));
 const visibilityDefinition = computed(() => snapshot.value?.trees.find(tree => tree.id === visibilityTree.value));
 function parentPath(tree: TalentTree) { const names: string[] = [], seen = new Set<string>(); let parent = tree.parentTreeId; while (parent && !seen.has(parent)) { seen.add(parent); const candidate = snapshot.value?.trees.find(tree => tree.id === parent); if (!candidate) break; names.unshift(candidate.name); parent = candidate.parentTreeId; } return names.join(' / '); }
-const layoutIcons = { classic: 'mdi-family-tree', centered: 'mdi-orbit', free: 'mdi-vector-polyline' };
 const distributionName = computed(() => distribution.value === 'global' ? t('talents.global') : snapshot.value?.trees.find(tree => tree.id === distribution.value)?.name ?? '');
 const visibilityName = computed(() => snapshot.value?.trees.find(tree => tree.id === visibilityTree.value)?.name ?? '');
 const transfer = ref<InstanceType<typeof TalentTreeTransfer>>();
-const layouts: TalentLayout[] = ['classic', 'centered', 'free'];
-const layoutDialog = ref(false), editorOpen = ref(false), editing = ref<TalentTree>(), distribution = ref<string | null>(null), visibilityTree = ref<string | null>(null), deleting = ref<string | null>(null), affected = ref<NonNullable<TalentResult['resetRequired']>>([]);
-function create(layout: TalentLayout) { layoutDialog.value = false; const tree = newTalentTree(crypto.randomUUID(), layout); tree.name = t('talents.newTree'); edit(tree); }
+const editorOpen = ref(false), editing = ref<TalentTree>(), distribution = ref<string | null>(null), visibilityTree = ref<string | null>(null), deleting = ref<string | null>(null), affected = ref<NonNullable<TalentResult['resetRequired']>>([]);
+function create() { const tree = newTalentTree(crypto.randomUUID()); tree.name = t('talents.newTree'); edit(tree); }
 function edit(tree: TalentTree) { editing.value = JSON.parse(JSON.stringify(tree)); editorOpen.value = true; }
 function setting(key: keyof TalentSettings, value: boolean | number) { void service.mutate({ op: 'settings', settings: { ...snapshot.value!.settings, [key]: value } }); }
 function balance(player: TalentPlayer) { return distribution.value === 'global' ? player.global : player.trees[distribution.value!] ?? 0; }

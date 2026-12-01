@@ -23,18 +23,16 @@
             <marker :id="arrowId + '-chevron'" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 1 1 L 9 5 L 1 9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></marker>
             <marker :id="arrowId + '-diamond'" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 5 L 5 0 L 10 5 L 5 10 z" fill="currentColor" /></marker>
           </defs>
-          <template v-if="!editable && (tree.layout === 'free' || (tree.layout === 'classic' && tree.options.separators))">
+          <template v-if="!editable">
             <g v-for="subtree in tree.subtrees" :key="subtree.id">
               <rect :x="subtree.x + offset.x" :y="subtree.y + offset.y" :width="subtree.width" :height="subtree.height" rx="12" class="talent-canvas__subtree-region" />
               <text :x="subtree.x + offset.x + 12" :y="subtree.y + offset.y + 24" fill="currentColor">{{ subtree.name }}</text>
             </g>
           </template>
-          <g v-if="tree.layout === 'centered' && tree.options.separators"><g v-for="(subtree, index) in tree.subtrees" :key="subtree.id"><line :x1="offset.x + 600" :y1="offset.y + 500" :x2="offset.x + 600 + Math.cos((index - .5) / tree.subtrees.length * Math.PI * 2 - Math.PI / 2) * radialRadius" :y2="offset.y + 500 + Math.sin((index - .5) / tree.subtrees.length * Math.PI * 2 - Math.PI / 2) * radialRadius" class="talent-canvas__edge" stroke-dasharray="6 4" /><text v-if="!editable" :x="offset.x + 600 + Math.cos(index / tree.subtrees.length * Math.PI * 2 - Math.PI / 2) * (radialRadius - 24)" :y="offset.y + 500 + Math.sin(index / tree.subtrees.length * Math.PI * 2 - Math.PI / 2) * (radialRadius - 24)" fill="currentColor">{{ subtree.name }}</text></g></g>
           <path v-for="edge in editable ? [] : visibleEdges" :key="edge.parent + ':' + edge.child" :d="edgePath(edge)" :class="{ 'talent-canvas__edge--acquired': (states?.[edge.parent]?.level ?? 0) > 0 && (states?.[edge.child]?.level ?? 0) > 0 }" :marker-end="edgeMarker(edge)" class="talent-canvas__edge" />
-          <template v-if="tree.layout === 'centered' && tree.options.startingNodes === 0"><line v-for="root in visibleNodes.filter(node => !tree.edges.some(edge => edge.child === node.id))" :key="'hub-' + root.id" :x1="offset.x + 600" :y1="offset.y + 500" :x2="position(root.id).x + 32" :y2="position(root.id).y + 32" class="talent-canvas__edge talent-hub-edge" /></template>
-          <circle v-if="tree.layout === 'centered' && tree.options.startingNodes === 0" :cx="offset.x + 600" :cy="offset.y + 500" r="12" class="talent-canvas__subtree-region" />
+
         </svg>
-        <div v-if="editable" v-for="subtree in canvasSubtrees" :key="'subtree-' + subtree.id" class="talent-canvas__subtree" :class="{ 'talent-canvas__subtree--dragging': draggingSubtree === subtree.id, 'talent-canvas__subtree--resizing': resizingSubtree === subtree.id, 'talent-canvas__subtree--centered': tree.layout === 'centered' }" :data-subtree-id="subtree.id" :style="{ '--talent-canvas-subtree-left': subtree.x + offset.x + 'px', '--talent-canvas-subtree-top': subtree.y + offset.y + 'px', '--talent-canvas-subtree-width': subtree.width + 'px', '--talent-canvas-subtree-height': subtree.height + 'px' }">
+        <div v-if="editable" v-for="subtree in canvasSubtrees" :key="'subtree-' + subtree.id" class="talent-canvas__subtree" :class="{ 'talent-canvas__subtree--dragging': draggingSubtree === subtree.id, 'talent-canvas__subtree--resizing': resizingSubtree === subtree.id }" :data-subtree-id="subtree.id" :style="{ '--talent-canvas-subtree-left': subtree.x + offset.x + 'px', '--talent-canvas-subtree-top': subtree.y + offset.y + 'px', '--talent-canvas-subtree-width': subtree.width + 'px', '--talent-canvas-subtree-height': subtree.height + 'px' }">
           <div class="talent-canvas__subtree-heading"><button type="button" class="talent-canvas__subtree-name" :aria-label="t('talents.design.editSubtree') + ': ' + subtree.name" @click.stop="emit('edit-subtree', subtree.id)"><v-icon :icon="subtree.icon || 'mdi-layers-outline'" size="15" /><span>{{ subtree.name }}</span></button><button type="button" class="talent-canvas__subtree-drag" :aria-label="t('talents.design.moveSubtree') + ': ' + subtree.name" :title="t('talents.design.dragSubtreeHint')" @pointerdown="startSubtreeDrag($event, subtree.id)" @keydown="moveSubtreeWithKeys($event, subtree.id)" @click.stop><v-icon icon="mdi-cursor-move" size="17" /></button></div>
           <button v-for="edge in resizeEdges" :key="edge" type="button" class="talent-canvas__subtree-resize-handle" :class="'talent-canvas__subtree-resize-handle--resize-' + edge" :aria-label="t('talents.design.resizeSubtree') + ': ' + subtree.name + ' (' + t('talents.design.resizeEdges.' + edge) + ')'" :title="t('talents.design.resizeHint')" @pointerdown="startSubtreeResize($event, subtree.id, edge)" @keydown="resizeSubtreeWithKeys($event, subtree.id, edge)" @click.stop />
         </div>
@@ -55,7 +53,7 @@
           <path v-if="connectionSource && connectionPointer" :d="previewPath()" class="talent-canvas__connection-preview" :class="{ 'talent-canvas__connection-preview--invalid': connectionTarget && talentConnectionError(tree, connectionSource, connectionTarget) }" :marker-end="arrowMarker(tree.options.connectionArrow ?? 'triangle')" />
         </svg>
         <div v-for="node in visibleNodes" :key="node.id" class="talent-canvas__node-controls" :class="{ 'talent-canvas__node-controls--connecting': connectionSource }" :style="{ '--talent-canvas-node-controls-left': position(node.id).x + 'px', '--talent-canvas-node-controls-top': position(node.id).y + 'px' }">
-        <button type="button" class="talent-canvas__node" :style="talentColorStyle(node.color)" :data-color="node.color" :data-node-id="node.id" :data-category="node.category ?? 'passive'" :class="{ 'talent-canvas__node--unallocated': !editable && !(states?.[node.id]?.level ?? 0), 'talent-canvas__node--partial': !editable && (states?.[node.id]?.level ?? 0) > 0 && (states?.[node.id]?.level ?? 0) < node.levels.length, 'talent-canvas__node--connection-target': connectionSource && connectionTarget === node.id && !talentConnectionError(tree, connectionSource, node.id), 'talent-canvas__node--selected': selected === node.id, 'talent-canvas__node--available': states?.[node.id]?.canAllocate, 'talent-canvas__node--maximum': states?.[node.id]?.level === node.levels.length, 'talent-canvas__node--acquired': (states?.[node.id]?.level ?? 0) > 0, 'talent-canvas__node--locked': !editable && !states?.[node.id]?.canAllocate && !(states?.[node.id]?.level ?? 0) }" :aria-label="node.name + ': ' + (states?.[node.id]?.level ?? 0) + '/' + node.levels.length" :aria-pressed="selected === node.id" @pointerdown="startDrag($event, node)" @click="clicked(node.id)" @dblclick="editable && emit('edit-node', node.id)" @keydown="nodeKeydown($event, node.id)">
+        <button type="button" class="talent-canvas__node" :style="talentColorStyle(node.color)" :data-color="node.color" :data-node-id="node.id" :data-category="node.category ?? 'passive'" :class="{ 'talent-canvas__node--requirement': highlightedRequirements.has(node.id), 'talent-canvas__node--unallocated': !editable && !(states?.[node.id]?.level ?? 0), 'talent-canvas__node--partial': !editable && (states?.[node.id]?.level ?? 0) > 0 && (states?.[node.id]?.level ?? 0) < node.levels.length, 'talent-canvas__node--connection-target': connectionSource && connectionTarget === node.id && !talentConnectionError(tree, connectionSource, node.id), 'talent-canvas__node--selected': selected === node.id, 'talent-canvas__node--available': states?.[node.id]?.canAllocate, 'talent-canvas__node--maximum': states?.[node.id]?.level === node.levels.length, 'talent-canvas__node--acquired': (states?.[node.id]?.level ?? 0) > 0, 'talent-canvas__node--locked': !editable && !states?.[node.id]?.canAllocate && !(states?.[node.id]?.level ?? 0) }" :aria-label="node.name + ': ' + (states?.[node.id]?.level ?? 0) + '/' + node.levels.length" :aria-pressed="selected === node.id" @pointerenter="hoveredNode = node.id" @pointerleave="hoveredNode = null" @focus="focusedNode = node.id" @blur="focusedNode = null" @pointerdown="startDrag($event, node)" @click="clicked(node.id)" @dblclick="editable && emit('edit-node', node.id)" @keydown="nodeKeydown($event, node.id)">
           <TalentImage :room-id="roomId" :image-id="node.imageId" :icon="node.icon" class="talent-canvas__node-icon" />
           <span v-if="!editable" class="talent-canvas__node-state" :class="{ 'talent-canvas__node-state--bottom-left': tree.options.levelPosition === 'top-right' }"><v-icon v-if="states?.[node.id]?.level === node.levels.length" icon="mdi-check" size="12" /><v-icon v-else-if="(states?.[node.id]?.level ?? 0) > 0" icon="mdi-circle-half-full" size="12" /><v-icon v-else-if="states?.[node.id]?.canAllocate" icon="mdi-plus" size="12" /><v-icon v-else-if="!(states?.[node.id]?.level ?? 0)" icon="mdi-lock-outline" size="11" /></span>
           <span class="talent-canvas__node-kind" :class="{ 'talent-canvas__node-kind--active-skill': node.category === 'active' }" :title="t('talents.progression.' + (node.category ?? 'passive'))" aria-hidden="true"><v-icon :icon="node.category === 'active' ? 'mdi-lightning-bolt' : 'mdi-shield-outline'" size="11" /></span>
@@ -129,30 +127,33 @@ const navigationPadding = computed(() => props.editable ? 1600 : 0);
 const visibleNodes = computed(() => props.tree.nodes.filter(n => props.editable || !props.states?.[n.id]?.hidden));
 const decorations = computed(() => props.tree.decorations ?? []);
 const unlockedPaths = computed(() => props.editable ? [] : (props.linkedTrees ?? []).filter(tree => tree.id !== props.tree.id).map(tree => ({ tree, sources: visibleNodes.value.filter(node => node.linkedTreeId === tree.id && (props.states?.[node.id]?.level ?? 0) > 0) })).filter(path => path.sources.length));
+const hoveredNode = ref<string | null>(null), focusedNode = ref<string | null>(null);
+const highlightedRequirements = computed(() => {
+  const ids = new Set<string>();
+  if (props.editable) return ids;
+  const node = props.tree.nodes.find(node => node.id === (hoveredNode.value ?? focusedNode.value));
+  if (!node) return ids;
+  for (const edge of props.tree.edges) if (edge.child === node.id) ids.add(edge.parent);
+  const rank = node.levels[props.states?.[node.id]?.level ?? 0];
+  for (const condition of [...node.conditions.items, ...(rank?.conditions.items ?? [])]) {
+    if (condition.type === 'node') ids.add(condition.nodeId);
+  }
+  return ids;
+});
 const visibleEdges = computed(() => props.tree.edges.filter(e => visibleNodes.value.some(n => n.id === e.parent) && visibleNodes.value.some(n => n.id === e.child)));
 const snapRegions = ref<TalentSubtree[] | null>(null);
 const majorGridSnap = ref<{ x: number | null; y: number | null }>({ x: null, y: null });
 const centerSnap = ref<{ region: TalentSubtree; vertical: boolean; horizontal: boolean } | null>(null);
-const canvasSubtrees = computed(() => snapRegions.value ?? props.tree.subtrees.map(subtree => {
-  if (props.tree.layout !== 'centered' || subtree.boundsMode === 'manual') return subtree;
-  const members = props.tree.nodes.filter(node => node.subtreeId === subtree.id);
-  if (!members.length) return subtree;
-  const x = Math.min(...members.map(node => node.x)) - 32, y = Math.min(...members.map(node => node.y)) - 56;
-  return { ...subtree, x, y, width: Math.max(180, Math.max(...members.map(node => node.x)) + 96 - x), height: Math.max(120, Math.max(...members.map(node => node.y)) + 96 - y) };
-}));
+const canvasSubtrees = computed(() => snapRegions.value ?? props.tree.subtrees);
 const viewportSize = ref({ width: 600, height: 420 });
-const radialRadius = computed(() => Math.max(220, ...visibleNodes.value.map(node => Math.hypot(node.x + 32 - 600, node.y + 32 - 500))) + 70);
 const frozenContent = ref<{ minX: number; minY: number; maxX: number; maxY: number } | null>(null);
 const content = computed(() => {
   if (frozenContent.value) return frozenContent.value;
-  const showRegions = props.editable || props.tree.layout === 'free' || (props.tree.layout === 'classic' && props.tree.options.separators);
-  const regions: { x: number; y: number; width: number; height: number }[] = showRegions ? [...canvasSubtrees.value] : props.tree.layout === 'centered' && props.tree.options.separators && props.tree.subtrees.length ? [{ x: 600 - radialRadius.value, y: 500 - radialRadius.value, width: radialRadius.value * 2, height: radialRadius.value * 2 }] : [];
-  if (props.tree.layout === 'centered' && props.tree.options.separators && props.tree.subtrees.length) regions.push({ ...props.tree.subtrees[0]!, x: 600 - radialRadius.value, y: 500 - radialRadius.value, width: radialRadius.value * 2, height: radialRadius.value * 2 });
+  const regions: { x: number; y: number; width: number; height: number }[] = [...canvasSubtrees.value];
   regions.push(...decorations.value);
-  const hub = props.tree.layout === 'centered' && props.tree.options.startingNodes === 0 && visibleNodes.value.length ? [{ x: 588, y: 488 }] : [];
-  const items = [...visibleNodes.value, ...hub];
-  const minX = Math.min(...(props.editable && props.tree.layout === 'free' ? [0] : []), ...items.map(n => n.x), ...regions.map(r => r.x));
-  const minY = Math.min(...(props.editable && props.tree.layout === 'free' ? [0] : []), ...items.map(n => n.y), ...regions.map(r => r.y));
+  const items = [...visibleNodes.value];
+  const minX = Math.min(...(props.editable ? [0] : []), ...items.map(n => n.x), ...regions.map(r => r.x));
+  const minY = Math.min(...(props.editable ? [0] : []), ...items.map(n => n.y), ...regions.map(r => r.y));
   const maxX = Math.max(...items.map(n => n.x + 64), ...regions.map(r => r.x + r.width));
   const maxY = Math.max(...items.map(n => n.y + (props.tree.options.iconsOnly ? 64 : 108)), ...regions.map(r => r.y + r.height));
   return Number.isFinite(minX) ? { minX, minY, maxX, maxY } : { minX: 0, minY: 0, maxX: 160, maxY: 160 };
@@ -215,7 +216,7 @@ function edgePath(edge: TalentEdge) {
     return connectionPath(start, end, from, to, edge.style ?? props.tree.options.connectionStyle ?? 'rounded');
   }
   const x1 = a.x + 32, y1 = a.y + 32, x2 = b.x + 32, y2 = b.y + 32;
-  return props.tree.layout === 'classic' ? `M ${x1} ${y1} C ${x1} ${(y1 + y2) / 2}, ${x2} ${(y1 + y2) / 2}, ${x2} ${y2}` : `M ${x1} ${y1} L ${x2} ${y2}`;
+  return `M ${x1} ${y1} L ${x2} ${y2}`;
 }
 function centerView() {
   viewport.value?.scrollTo({
@@ -298,7 +299,7 @@ function releaseFrozenContent() {
 function startDrag(event: PointerEvent, node: TalentNode) {
   if (!props.editable || event.button !== 0 || connectionSource.value) return;
   cleanup(); dragged = false; frozenContent.value = { ...content.value };
-  // Auto-sized centered subtrees stay still while their centerlines are used.
+  // Freeze regions while their centerlines are used.
   snapRegions.value = canvasSubtrees.value.map(region => ({ ...region }));
   const x = event.clientX, y = event.clientY, originalX = node.x, originalY = node.y, scale = zoom.value;
   let finished = false;

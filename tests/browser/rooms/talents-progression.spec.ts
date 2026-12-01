@@ -14,7 +14,7 @@ test('talents progression editor configures hierarchy, linked access, rank costs
   }
   await page.getByRole('button', { name: 'Edit tree: Advanced', exact: true }).click();
   await select(editor, 'Parent tree', 'Warrior'); await select(editor, 'Tree access', 'Requires access');
-  await editor.getByRole('button', { name: 'Save', exact: true }).click(); await expect(editor).toBeHidden();
+  await editor.getByRole('button', { name: 'Save and close', exact: true }).click(); await expect(editor).toBeHidden();
   await page.getByRole('button', { name: 'Edit tree: Warrior', exact: true }).click();
   await editor.getByRole('button', { name: 'Strength: 0/2', exact: true }).click({ button: 'right' });
   const sidebar = editor.getByRole('dialog', { name: 'Edit talent', exact: true });
@@ -29,7 +29,7 @@ test('talents progression editor configures hierarchy, linked access, rank costs
   await rank.getByLabel('Rank point cost', { exact: true }).fill('0');
   await sidebar.screenshot({ path: info.outputPath('talent-rank-cost-editor.png'), animations: 'disabled' });
   await sidebar.getByRole('button', { name: 'Apply to tree', exact: true }).click(); await expect(sidebar).toBeHidden();
-  await editor.getByRole('button', { name: 'Save', exact: true }).click(); await expect(editor).toBeHidden();
+  await editor.getByRole('button', { name: 'Save and close', exact: true }).click(); await expect(editor).toBeHidden();
   const saved = writes.findLast(write => write.action === 'talents' && write.payload.op === 'save').payload.tree;
   expect(saved.nodes[0]).toMatchObject({ category: 'active', cost: 3, linkedTreeId: 'advanced' }); expect(saved.nodes[0].levels[1].cost).toBe(0);
   await page.getByRole('dialog', { name: 'Settings', exact: true }).getByRole('button', { name: 'Close', exact: true }).click(); await page.getByRole('button', { name: 'Talent Trees', exact: true }).click();
@@ -69,7 +69,7 @@ test('talents manual access controls and retroactive node links preserve earned 
   const editor = page.getByRole('dialog', { name: 'Talent Tree Editor', exact: true });
   await page.getByRole('button', { name: 'Edit tree: Advanced', exact: true }).click();
   await editor.getByRole('combobox').filter({ has: page.getByRole('textbox', { name: 'Tree access', exact: true }) }).click(); await page.getByRole('option', { name: 'Requires access', exact: true }).click();
-  await editor.getByRole('button', { name: 'Save', exact: true }).click(); await expect(editor).toBeHidden();
+  await editor.getByRole('button', { name: 'Save and close', exact: true }).click(); await expect(editor).toBeHidden();
   const card = page.locator('.talent-tree-card').filter({ has: page.getByRole('heading', { name: 'Advanced', exact: true }) });
   await card.getByRole('button', { name: 'Member visibility', exact: true }).click();
   const visibility = page.getByRole('dialog', { name: 'Member visibility', exact: true });
@@ -79,7 +79,7 @@ test('talents manual access controls and retroactive node links preserve earned 
   await page.getByRole('button', { name: 'Edit tree: Warrior', exact: true }).click(); await editor.getByRole('button', { name: 'Strength: 0/2', exact: true }).click({ button: 'right' });
   const sidebar = editor.getByRole('dialog', { name: 'Edit talent', exact: true }); await sidebar.getByRole('button', { name: 'Talent Tree Connection', exact: true }).click();
   await sidebar.getByRole('combobox').filter({ has: page.getByRole('textbox', { name: 'Unlock talent tree', exact: true }) }).click(); await page.getByRole('option', { name: 'Advanced', exact: true }).click();
-  await sidebar.getByRole('button', { name: 'Apply to tree', exact: true }).click(); await sidebar.waitFor({ state: 'hidden' }); await editor.getByRole('button', { name: 'Save', exact: true }).click(); await editor.waitFor({ state: 'hidden' });
+  await sidebar.getByRole('button', { name: 'Apply to tree', exact: true }).click(); await sidebar.waitFor({ state: 'hidden' }); await editor.getByRole('button', { name: 'Save and close', exact: true }).click(); await editor.waitFor({ state: 'hidden' });
   await card.getByRole('button', { name: 'Member visibility', exact: true }).click(); await expect(visibility.getByText('Unlocked by talent', { exact: true })).toBeVisible();
   await visibility.getByRole('button', { name: 'Hide tree for Owner', exact: true }).click(); await visibility.getByRole('button', { name: 'Done', exact: true }).click();
   await page.getByRole('dialog', { name: 'Settings', exact: true }).getByRole('button', { name: 'Close', exact: true }).click(); await page.getByRole('button', { name: 'Talent Trees', exact: true }).click();
@@ -112,11 +112,11 @@ for (const zoomOut of [0, 3]) {
     await expect(fields.getByLabel('Width', { exact: true })).toHaveValue('280'); await expect(fields.getByLabel('Height', { exact: true })).toHaveValue('140');
     await shape.locator('.talent-decorations__decoration-resize-handle--resize-e').focus(); for (let i = 0; i < 15; i++) await page.keyboard.press('ArrowLeft');
     await shape.locator('.talent-decorations__decoration-resize-handle--resize-s').focus(); for (let i = 0; i < 10; i++) await page.keyboard.press('ArrowUp');
-    await expect(fields.getByLabel('Width', { exact: true })).toHaveValue('80'); await expect(fields.getByLabel('Height', { exact: true })).toHaveValue('48');
+    await expect(fields.getByLabel('Width', { exact: true })).toHaveValue('24'); await expect(fields.getByLabel('Height', { exact: true })).toHaveValue('24');
     await editor.getByRole('dialog', { name: 'Edit shape', exact: true }).getByRole('button', { name: 'Apply to tree', exact: true }).click();
-    await editor.getByRole('button', { name: 'Save', exact: true }).click();
+    await editor.getByRole('button', { name: 'Save and close', exact: true }).click();
     const saved = writes.findLast(write => write.action === 'talents' && write.payload.op === 'save').payload.tree;
-    expect(saved.decorations[0]).toMatchObject({ x: initial.x - 80 - 20, y: initial.y - 80, width: 80, height: 48 }); expect(saved.nodes[0]).toMatchObject({ x: 105, y: 70 });
+    expect(saved.decorations[0]).toMatchObject({ x: initial.x - 80 - 20, y: initial.y - 80, width: 24, height: 24 }); expect(saved.nodes[0]).toMatchObject({ x: 105, y: 70 });
   });
 }
 
@@ -142,7 +142,7 @@ test('talents shape style buttons, palette and size slider keep text centered in
   await fields.getByLabel('Width', { exact: true }).fill('400'); await fields.getByLabel('Height', { exact: true }).fill('160');
   await shape.getByRole('button', { name: 'Move shape', exact: true }).hover(); await editor.screenshot({ path: info.outputPath('talents-shape-style-controls.png'), animations: 'disabled' });
   await editor.getByRole('dialog', { name: 'Edit shape', exact: true }).getByRole('button', { name: 'Apply to tree', exact: true }).click();
-    await editor.getByRole('button', { name: 'Save', exact: true }).click();
+    await editor.getByRole('button', { name: 'Save and close', exact: true }).click();
   const saved = writes.findLast(write => write.action === 'talents' && write.payload.op === 'save').payload.tree;
   expect(saved.decorations[0]).toMatchObject({ shape: 'diamond', color: 'purple', fontSize: 20 });
 });
@@ -155,7 +155,7 @@ test('talents shape sidebar previews formatting, cancels edits and persists text
   await editor.locator(".talent-canvas__toolbar").getByRole('button', { name: 'Add shape', exact: true }).click();
   await expect(sidebar).toBeVisible(); expect((await sidebar.boundingBox())!.width).toBe(480);
   await expect(editor.locator(".talent-editor__inspector .talent-shape-fields")).toHaveCount(0);
-  await expect(editor.getByRole('button', { name: 'Save', exact: true })).toBeDisabled();
+  await expect(editor.getByRole('button', { name: 'Save and close', exact: true })).toBeDisabled();
   await sidebar.getByLabel('Shape text', { exact: true }).fill('Formatted path');
   for (const name of ['Bold', 'Italic', 'Underline', 'Strikethrough']) await sidebar.getByRole('button', { name, exact: true }).click();
   const text = editor.locator(".talent-decorations__decoration-text"); await expect(text).toHaveCSS('font-weight', '700'); await expect(text).toHaveCSS('font-style', 'italic'); await expect(text).toHaveCSS('text-decoration-line', 'underline line-through');
@@ -168,7 +168,7 @@ test('talents shape sidebar previews formatting, cancels edits and persists text
   await sidebar.getByRole('button', { name: 'Apply to tree', exact: true }).click();
   await editor.locator(".talent-editor__subtree-list-item").filter({ hasText: 'Formatted path' }).click(); await expect(sidebar.getByRole('button', { name: 'Bold', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await sidebar.getByRole('button', { name: 'Cancel', exact: true }).click();
-  await editor.getByRole('button', { name: 'Save', exact: true }).click(); await expect(editor).toBeHidden();
+  await editor.getByRole('button', { name: 'Save and close', exact: true }).click(); await expect(editor).toBeHidden();
   const saved = writes.findLast(write => write.action === 'talents' && write.payload.op === 'save').payload.tree;
   expect(saved.decorations[0]).toMatchObject({ text: 'Formatted path', bold: true, italic: true, underline: true, strikethrough: true });
   await page.getByRole('dialog', { name: 'Settings', exact: true }).getByRole('button', { name: 'Close', exact: true }).click(); await page.getByRole('button', { name: 'Talent Trees', exact: true }).click();
@@ -203,7 +203,7 @@ for (const zoomOut of [0, 3]) {
     const snapped = (await shape.boundingBox())!, vertical = (await gridGuides.locator('line[data-axis="vertical"]').boundingBox())!, horizontal = (await gridGuides.locator('line[data-axis="horizontal"]').boundingBox())!;
     expect(snapped.x + snapped.width / 2).toBeCloseTo(vertical.x + vertical.width / 2, 0); expect(snapped.y + snapped.height / 2).toBeCloseTo(horizontal.y + horizontal.height / 2, 0);
     await editor.screenshot({ path: info.outputPath(`talents-shape-snap-${zoomOut}.png`), animations: 'disabled' }); await page.mouse.up(); await expect(gridGuides).toHaveCount(0);
-    await editor.getByRole('button', { name: 'Save', exact: true }).click();
+    await editor.getByRole('button', { name: 'Save and close', exact: true }).click();
     const saved = writes.findLast(write => write.action === 'talents' && write.payload.op === 'save').payload.tree;
     expect(saved.decorations[0]).toMatchObject({ x: 580, y: 440 }); expect(saved.nodes[0]).toMatchObject({ x: 105, y: 70 });
   });
@@ -232,11 +232,11 @@ for (const [theme, chosen] of [['dark', 'Indigo'], ['light', 'Neutral']] as cons
     const color = await palette.getByRole('button', { name: chosen, exact: true }).evaluate(el => getComputedStyle(el).backgroundColor);
     await editor.screenshot({ path: info.outputPath(`talents-node-appearance-${theme}.png`), animations: 'disabled' });
     await sidebar.getByRole('button', { name: 'Apply to tree', exact: true }).click(); await expect(node.locator(".talent-canvas__node-icon")).toHaveCSS('color', color); await expect(node).toHaveCSS('border-top-color', color.replace('rgb(', 'rgba(').replace(')', ', 0.4)'));
-    await editor.getByRole('button', { name: 'Save', exact: true }).click(); await expect(editor).toBeHidden();
+    await editor.getByRole('button', { name: 'Save and close', exact: true }).click(); await expect(editor).toBeHidden();
     const saved = writes.findLast(write => write.action === 'talents' && write.payload.op === 'save').payload.tree;
     expect(saved.nodes.find((n: any) => n.id === 'strength').color).toBe(chosen.toLowerCase()); expect(saved.nodes.find((n: any) => n.id === 'wisdom').color).toBeUndefined();
     await page.getByRole('button', { name: 'Edit tree', exact: true }).click(); await node.click({ button: 'right' }); if (!await palette.isVisible()) await sidebar.getByRole('button', { name: 'Appearance', exact: true }).click(); await expect(palette.getByRole('button', { name: chosen, exact: true })).toHaveAttribute('aria-pressed', 'true');
-    await sidebar.getByRole('button', { name: 'Cancel', exact: true }).click(); await editor.getByRole('button', { name: 'Save', exact: true }).click();
+    await sidebar.getByRole('button', { name: 'Cancel', exact: true }).click(); await editor.getByRole('button', { name: 'Save and close', exact: true }).click();
     await page.getByRole('dialog', { name: 'Settings', exact: true }).getByRole('button', { name: 'Close', exact: true }).click(); await page.getByRole('button', { name: 'Talent Trees', exact: true }).click();
     const viewer = page.getByRole('dialog', { name: 'Talent Trees', exact: true }), rendered = viewer.locator(".talent-canvas__node[data-node-id=\"strength\"]");
     await expect(rendered).toHaveClass(/--unallocated/); await expect(rendered.locator(".talent-canvas__node-icon")).toHaveCSS('color', color); await expect(rendered).toHaveCSS('border-top-color', color);
@@ -249,11 +249,11 @@ for (const [theme, chosen] of [['dark', 'Indigo'], ['light', 'Neutral']] as cons
   });
 }
 
-for (const layout of ['classic', 'free', 'centered'] as const) {
+for (const layout of ['free'] as const) {
   for (const zoomOut of [0, 3]) {
     test(`talents double-click creates a node at the pointer in ${layout} at zoom step ${zoomOut}`, async ({ page }) => {
       await page.emulateMedia({ reducedMotion: 'reduce' }); await page.setViewportSize({ width: 1920, height: 1080 });
-      const writes = await setup(page, 'dark', 'creator', false, { talents: true, talentDesign: true, talentFree: layout === 'free', talentCentered: layout === 'centered' });
+      const writes = await setup(page, 'dark', 'creator', false, { talents: true, talentDesign: true, talentFree: layout === 'free' });
       await page.getByRole('button', { name: 'Room settings', exact: true }).click(); await navigate(page, 'Talent Trees'); await page.getByRole('button', { name: 'Edit tree: Warrior', exact: true }).click();
       const editor = page.getByRole('dialog', { name: 'Talent Tree Editor', exact: true }), viewport = editor.locator(".talent-canvas__viewport"), sidebar = editor.getByRole('dialog', { name: 'Edit talent', exact: true });
       for (let i = 0; i < zoomOut; i++) await editor.getByRole('button', { name: 'Zoom out', exact: true }).click();
@@ -272,7 +272,7 @@ for (const layout of ['classic', 'free', 'centered'] as const) {
       await editor.locator(".talent-canvas__node[data-node-id=\"strength\"]").dblclick(); await expect(sidebar.getByLabel('Name', { exact: true })).toHaveValue('Strength'); await sidebar.getByRole('button', { name: 'Cancel', exact: true }).click(); await expect(editor.locator(".talent-canvas__node")).toHaveCount(9);
       // Toolbar creation still opens its usual draft, and cancel adds nothing.
       await editor.getByRole('button', { name: 'Add node', exact: true }).click(); await expect(sidebar).toBeVisible(); await sidebar.getByRole('button', { name: 'Cancel', exact: true }).click(); await expect(editor.locator(".talent-canvas__node")).toHaveCount(9);
-      await editor.getByRole('button', { name: 'Save', exact: true }).click(); await expect(editor).toBeHidden();
+      await editor.getByRole('button', { name: 'Save and close', exact: true }).click(); await expect(editor).toBeHidden();
       const saved = writes.findLast(write => write.action === 'talents' && write.payload.op === 'save').payload.tree;
       expect(saved.nodes.find((node: any) => node.name === 'Placed talent')).toMatchObject(expected);
       expect(saved.nodes.find((node: any) => node.id === 'strength')).toMatchObject({ x: 105, y: 70 });
@@ -290,7 +290,7 @@ test('talents double-click supports decorative backgrounds, ignores controls and
   const shape = editor.locator(".talent-decorations"); await shape.getByRole('button', { name: 'Move shape', exact: true }).dblclick(); await expect(sidebar).toBeHidden();
   await shape.dblclick({ position: { x: 30, y: 90 } }); await expect(sidebar).toBeVisible(); await sidebar.getByRole('button', { name: 'Cancel', exact: true }).click();
   await expect(editor.locator(".talent-canvas__node")).toHaveCount(1); await expect(editor.locator(".talent-decorations")).toHaveCount(1);
-  await editor.getByRole('button', { name: 'Save', exact: true }).click(); await expect(editor).toBeHidden();
+  await editor.getByRole('button', { name: 'Save and close', exact: true }).click(); await expect(editor).toBeHidden();
   expect(writes.findLast(write => write.action === 'talents' && write.payload.op === 'save').payload.tree.nodes).toHaveLength(1);
   await page.getByRole('dialog', { name: 'Settings', exact: true }).getByRole('button', { name: 'Close', exact: true }).click(); await page.getByRole('button', { name: 'Talent Trees', exact: true }).click();
   const viewer = page.getByRole('dialog', { name: 'Talent Trees', exact: true }); await expect(viewer.locator(".talent-canvas__node")).toHaveCount(1);
@@ -338,9 +338,9 @@ test('talents automatic unlock toggle grants a free first rank immediately and r
   const toggle = sidebar.getByRole('checkbox', { name: 'Automatic unlock', exact: true }); await expect(toggle).not.toBeChecked(); await toggle.check();
   const cost = (await sidebar.getByLabel('Points per rank', { exact: true }).boundingBox())!, control = (await toggle.boundingBox())!; expect(control.y).toBeGreaterThan(cost.y + cost.height);
   await expect(sidebar).toContainText('Grants the first rank for free'); await editor.screenshot({ path: info.outputPath('talent-automatic-unlock-toggle.png'), animations: 'disabled' });
-  await sidebar.getByRole('button', { name: 'Apply to tree', exact: true }).click(); await editor.getByRole('button', { name: 'Save', exact: true }).click(); await expect(editor).toBeHidden();
+  await sidebar.getByRole('button', { name: 'Apply to tree', exact: true }).click(); await editor.getByRole('button', { name: 'Save and close', exact: true }).click(); await expect(editor).toBeHidden();
   expect(writes.findLast(write => write.action === 'talents' && write.payload.op === 'save').payload.tree.nodes[0].autoUnlock).toBe(true);
-  await page.getByRole('button', { name: 'Edit tree', exact: true }).click(); await editor.getByRole('button', { name: 'Strength: 0/2', exact: true }).click({ button: 'right' }); await expect(toggle).toBeChecked(); await sidebar.getByRole('button', { name: 'Cancel', exact: true }).click(); await editor.getByRole('button', { name: 'Save', exact: true }).click();
+  await page.getByRole('button', { name: 'Edit tree', exact: true }).click(); await editor.getByRole('button', { name: 'Strength: 0/2', exact: true }).click({ button: 'right' }); await expect(toggle).toBeChecked(); await sidebar.getByRole('button', { name: 'Cancel', exact: true }).click(); await editor.getByRole('button', { name: 'Save and close', exact: true }).click();
   await page.getByRole('dialog', { name: 'Settings', exact: true }).getByRole('button', { name: 'Close', exact: true }).click(); await page.getByRole('button', { name: 'Talent Trees', exact: true }).click();
   const viewer = page.getByRole('dialog', { name: 'Talent Trees', exact: true }); await expect(viewer.getByRole('button', { name: 'Strength: 1/2', exact: true })).toBeVisible(); await expect(viewer.locator(".room-talents-viewer__talent-build-summary")).toContainText('0 points invested');
   expect(writes.filter(write => write.payload.op === 'allocate')).toHaveLength(0);
@@ -366,7 +366,7 @@ test('talents automatic descendants wait for conditions and follow parent alloca
     if (name === 'Wisdom') { const conditions = sidebar.locator('.talent-conditions').first(); await conditions.getByRole('button', { name: 'Add condition', exact: true }).click(); await conditions.getByLabel('Minimum', { exact: true }).fill('2'); }
     await sidebar.getByRole('button', { name: 'Apply to tree', exact: true }).click();
   }
-  await editor.getByRole('button', { name: 'Save', exact: true }).click(); await page.getByRole('dialog', { name: 'Settings', exact: true }).getByRole('button', { name: 'Close', exact: true }).click(); await page.getByRole('button', { name: 'Talent Trees', exact: true }).click();
+  await editor.getByRole('button', { name: 'Save and close', exact: true }).click(); await page.getByRole('dialog', { name: 'Settings', exact: true }).getByRole('button', { name: 'Close', exact: true }).click(); await page.getByRole('button', { name: 'Talent Trees', exact: true }).click();
   const viewer = page.getByRole('dialog', { name: 'Talent Trees', exact: true });
   await viewer.getByRole('button', { name: 'Strength: 0/2', exact: true }).click(); await expect(viewer.getByRole('button', { name: 'Wisdom: 0/2', exact: true })).toBeVisible(); await expect(viewer.getByRole('button', { name: 'Endurance: 0/2', exact: true })).toBeVisible();
   await viewer.getByRole('button', { name: 'Strength: 1/2', exact: true }).click(); await expect(viewer.getByRole('button', { name: 'Wisdom: 1/2', exact: true })).toBeVisible(); await expect(viewer.getByRole('button', { name: 'Endurance: 1/2', exact: true })).toBeVisible(); await expect(viewer.locator(".room-talents-viewer__talent-build-summary")).toContainText('2 points invested');

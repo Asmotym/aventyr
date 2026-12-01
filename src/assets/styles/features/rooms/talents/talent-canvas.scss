@@ -90,6 +90,7 @@
   &__viewport-frame {
     position: relative;
     display: flex;
+    flex-direction: column;
     flex: 1;
     min-width: 0;
     min-height: 0;
@@ -337,6 +338,9 @@
     pointer-events: none;
   }
   &__empty-card {
+    min-height: 0;
+    max-height: 100%;
+    overflow: auto;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -438,10 +442,7 @@
     border-radius: 12px;
     background: rgba(var(--v-theme-primary),.035);
   }
-  &__subtree.talent-canvas__subtree--centered {
-    background: rgba(var(--v-theme-primary),.015);
-    border-color: rgba(var(--v-theme-primary),.15);
-  }
+
   &__subtree.talent-canvas__subtree--dragging,&__subtree.talent-canvas__subtree--resizing {
     border-style: solid;
     border-color: rgb(var(--v-theme-primary));
@@ -1012,5 +1013,19 @@
   &__node-connector {
     left: var(--talent-canvas-node-connector-left);
     top: var(--talent-canvas-node-connector-top);
+  }
+}
+
+.talent-canvas__node.talent-canvas__node--requirement {
+  opacity: 1;
+  filter: none;
+  outline: 3px solid rgb(var(--v-theme-warning));
+  outline-offset: 5px;
+  border-color: rgb(var(--v-theme-warning));
+  box-shadow: 0 0 0 9px rgba(var(--v-theme-warning), .22), 0 0 24px rgba(var(--v-theme-warning), .45);
+
+  .talent-canvas__node-icon {
+    opacity: 1;
+    filter: none;
   }
 }

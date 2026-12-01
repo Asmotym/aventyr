@@ -1,4 +1,5 @@
-import { TALENT_COLORS, emptyTalentProgress, type TalentConditions, type TalentNode, type TalentNodeState, type TalentPayment, type TalentPlayer, type TalentProgress, type TalentRankPayment, type TalentRequirementGroup, type TalentSettings, type TalentTree } from './talents.types';
+import { convertLegacyTalentTree } from './talent-layout-compat';
+import { TALENT_SHAPES, TALENT_COLORS, emptyTalentProgress, type TalentConditions, type TalentNode, type TalentNodeState, type TalentPayment, type TalentPlayer, type TalentProgress, type TalentRankPayment, type TalentRequirementGroup, type TalentSettings, type TalentTree } from './talents.types';
 export function rankPayment(payment?: TalentPayment): TalentRankPayment {
     return typeof payment === 'string' ? { tree: payment === 'tree' ? 1 : 0, global: payment === 'global' ? 1 : 0 } : payment ?? { tree: 0, global: 0 };
 }
@@ -207,7 +208,7 @@ export function nodeStates(tree: TalentTree, player: TalentPlayer, settings: Tal
 }
 /** Parse untrusted definitions without permitting arbitrary object keys or executable expressions. */
 export function validateTalentTree(value: unknown): TalentTree {
-    const tree = structuredClone(value) as TalentTree;
+    const tree = structuredClone(convertLegacyTalentTree(value)) as TalentTree;
     const fail = (message: string): never => { throw new Error(message); };
     const text = (v: unknown, max = 200, optional = false) => typeof v === 'string' && v.length <= max && (optional || v.trim().length > 0);
     const id = (v: unknown) => text(v, 80) && /^[a-zA-Z0-9_-]+$/.test(v as string) && !['__proto__', 'constructor', 'prototype'].includes(v as string);
@@ -217,7 +218,7 @@ export function validateTalentTree(value: unknown): TalentTree {
         icon: unknown;
         imageId: unknown;
     }) => (v.icon === null || (text(v.icon, 100) && /^mdi-[a-z0-9-]+$/.test(v.icon as string))) && (v.imageId === null || id(v.imageId));
-    if (!tree || !id(tree.id) || !text(tree.name) || !text(tree.description, 10000, true) || !icon(tree) || !['classic', 'centered', 'free'].includes(tree.layout) || !['global', 'tree', 'both'].includes(tree.currency))
+    if (!tree || !id(tree.id) || !text(tree.name) || !text(tree.description, 10000, true) || !icon(tree) || tree.layout !== 'free' || !['global', 'tree', 'both'].includes(tree.currency))
         fail('Invalid tree');
     if (tree.archived !== undefined && typeof tree.archived !== 'boolean')
         fail('Invalid archive state');
@@ -226,11 +227,13 @@ export function validateTalentTree(value: unknown): TalentTree {
     if (!Array.isArray(tree.nodes) || tree.nodes.length > 500 || !Array.isArray(tree.subtrees) || tree.subtrees.length > 50 || !Array.isArray(tree.edges) || tree.edges.length > 2500)
         fail('Invalid graph size');
     if (tree.decorations !== undefined) {
-        if (!Array.isArray(tree.decorations) || tree.decorations.length > 100 || new Set(tree.decorations.map(shape => shape?.id)).size !== tree.decorations.length)
+        if (!Array.isArray(tree.decorations) || tree.decorations.length > 101 || new Set(tree.decorations.map(shape => shape?.id)).size !== tree.decorations.length)
             fail('Invalid decorative shapes');
         for (const shape of tree.decorations) {
-            if (!shape || !id(shape.id) || !['rectangle', 'rounded', 'ellipse', 'diamond'].includes(shape.shape) || !text(shape.text, 4000, true) || !TALENT_COLORS.includes(shape.color) || !Number.isInteger(shape.fontSize) || shape.fontSize < 10 || shape.fontSize > 48 || [shape.bold, shape.italic, shape.underline, shape.strikethrough].some(value => value !== undefined && typeof value !== 'boolean') || ![shape.x, shape.y, shape.width, shape.height].every(coordinate) || shape.width < 80 || shape.height < 48 || shape.width > 5000 || shape.height > 5000)
+            if (!shape || !id(shape.id) || !TALENT_SHAPES.includes(shape.shape) || !text(shape.text, 4000, true) || !TALENT_COLORS.includes(shape.color) || !Number.isInteger(shape.fontSize) || shape.fontSize < 10 || shape.fontSize > 48 || [shape.bold, shape.italic, shape.underline, shape.strikethrough, shape.flipX, shape.flipY].some(value => value !== undefined && typeof value !== 'boolean') || ![shape.x, shape.y, shape.width, shape.height].every(coordinate) || shape.width < 24 || shape.height < 24 || shape.width > 5000 || shape.height > 5000)
                 fail('Invalid decorative shape');
+            if (shape.rotation !== undefined && (!Number.isFinite(shape.rotation) || shape.rotation < 0 || shape.rotation >= 360))
+                fail('Invalid decorative shape rotation');
         }
     }
     const nodes = new Set(tree.nodes.map(n => n?.id)), subtrees = new Set(tree.subtrees.map(s => s?.id));
@@ -295,12 +298,10 @@ export function validateTalentTree(value: unknown): TalentTree {
     for (const node of nodes)
         visit(node);
     const o = tree.options;
-    if (!o || !['top', 'bottom', 'top-left', 'top-right', 'bottom-left', 'bottom-right'].includes(o.levelPosition) || !integer(o.startingNodes, 50) || o.startingNodes === 1 || ['iconsOnly', 'allowRevert', 'allowRespec', 'selectSubtree', 'allowSpecializationRespec', 'refundSpecialization', 'separators'].some(k => typeof o[k as keyof typeof o] !== 'boolean'))
+    if (!o || !['top', 'bottom', 'top-left', 'top-right', 'bottom-left', 'bottom-right'].includes(o.levelPosition) || ['iconsOnly', 'allowRevert', 'allowRespec', 'selectSubtree', 'allowSpecializationRespec', 'refundSpecialization'].some(k => typeof o[k as keyof typeof o] !== 'boolean'))
         fail('Invalid tree options');
     if ((o.connectionStyle !== undefined && !['rounded', 'square', 'straight'].includes(o.connectionStyle)) || (o.connectionArrow !== undefined && !['triangle', 'chevron', 'diamond', 'none'].includes(o.connectionArrow)))
         fail('Invalid default connection style');
-    if (tree.layout === 'centered' && o.startingNodes > 0 && tree.nodes.filter(n => !tree.edges.some(e => e.child === n.id)).length !== o.startingNodes)
-        fail('Root count must match the configured starting nodes');
     if (o.selectSubtree && (!tree.subtrees.length || tree.nodes.some(n => !n.subtreeId)))
         fail('Specialization requires every node to have a subtree');
     if (tree.layout === 'free') {

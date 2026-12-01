@@ -18,14 +18,14 @@ test('talents export downloads and copies a complete tree with images, then file
   expect(download.suggestedFilename()).toBe('Warrior.json'); const { readFile } = await import('node:fs/promises'); const text = await readFile((await download.path())!, 'utf8'); const exported = JSON.parse(text);
   expect(exported).toMatchObject({ format: 'aventyr-talent-tree', version: 1 }); expect(exported.tree.options).toMatchObject({ connectionStyle: 'square', connectionArrow: 'diamond' }); expect(exported.tree.nodes).toHaveLength(8); expect(exported.tree.subtrees).toHaveLength(2); expect(exported.tree.decorations).toHaveLength(1); expect(Object.keys(exported.images)).toEqual(['tree-art', 'branch-art']); expect(exported).not.toHaveProperty('player');
   await card.getByRole('button', { name: 'Export tree', exact: true }).click(); await page.getByText('Copy JSON', { exact: true }).click(); await expect.poll(async () => page.evaluate(() => navigator.clipboard.readText())).toBe(text);
-  await page.getByRole('button', { name: 'Add Talent Tree', exact: true }).click(); const layout = page.getByRole('dialog', { name: 'Choose a layout', exact: true });
+   const layout = page.locator('.room-talents-settings');
   const choosing = page.waitForEvent('filechooser'); await layout.getByRole('button', { name: 'Import JSON file', exact: true }).click(); await (await choosing).setFiles({ name: 'Warrior.json', mimeType: 'application/json', buffer: Buffer.from(text) });
   const preview = page.getByRole('dialog', { name: 'Review import', exact: true }); await expect(preview).toBeVisible();
   const counts = await preview.locator(".talent-tree-transfer__summary > div").allTextContents(); expect(counts.map(value => value.replace(/\s+/g, ' ').trim())).toEqual(['8Nodes', '24Ranks', '8Connections', '2Subtrees', '1Shapes', '2Images']);
   expect(uploads).toHaveLength(0); expect(writes.filter(write => write.payload.op === 'save')).toHaveLength(0); await preview.screenshot({ path: info.outputPath('talent-import-review.png'), animations: 'disabled' });
   await preview.getByRole('button', { name: 'Import tree', exact: true }).click(); const naming = page.getByRole('dialog', { name: 'Choose a tree name', exact: true }); await expect(naming).toContainText('already exists'); await expect(naming.getByLabel('Name', { exact: true })).toHaveValue('Warrior (2)');
   await naming.getByLabel('Name', { exact: true }).fill('  WARRIOR  '); await expect(naming.getByRole('button', { name: 'Import tree', exact: true })).toBeDisabled();
-  await naming.getByLabel('Name', { exact: true }).fill('Warrior Imported'); await naming.screenshot({ path: info.outputPath('talent-import-duplicate-name.png'), animations: 'disabled' }); await naming.getByRole('button', { name: 'Import tree', exact: true }).click(); await expect(naming).toBeHidden(); await expect(layout).toBeHidden();
+  await naming.getByLabel('Name', { exact: true }).fill('Warrior Imported'); await naming.screenshot({ path: info.outputPath('talent-import-duplicate-name.png'), animations: 'disabled' }); await naming.getByRole('button', { name: 'Import tree', exact: true }).click(); await expect(naming).toBeHidden(); await expect(layout).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Warrior Imported', exact: true })).toBeVisible(); expect(uploads).toHaveLength(2);
   const saved = writes.findLast(write => write.payload.op === 'save').payload.tree; expect(saved.id).not.toBe(exported.tree.id); expect(saved.nodes[0].imageId).toBe(saved.imageId); expect(saved.imageId).toBe('import-art-1'); expect(saved.subtrees[0].imageId).toBe('import-art-2');
   const expected = structuredClone(exported.tree); expected.id = saved.id; expected.name = 'Warrior Imported'; expected.imageId = 'import-art-1'; expected.nodes[0].imageId = 'import-art-1'; expected.subtrees[0].imageId = 'import-art-2'; expect(saved).toEqual(expected);
@@ -39,7 +39,7 @@ test('talents clipboard import supports manual paste, cancellation, validation, 
   await page.getByRole('button', { name: 'Room settings', exact: true }).click(); await navigate(page, 'Talent Trees');
   const card = page.locator('.talent-tree-card').first(); await card.getByRole('button', { name: 'Export tree', exact: true }).click(); await page.getByText('Copy JSON', { exact: true }).click(); const copying = page.getByRole('dialog', { name: 'Copy JSON', exact: true }); await expect(copying).toBeVisible();
   const text = await copying.getByLabel('Tree JSON', { exact: true }).inputValue(); const data = JSON.parse(text); await copying.getByRole('button', { name: 'Close', exact: true }).click();
-  await page.getByRole('button', { name: 'Add Talent Tree', exact: true }).click(); const layout = page.getByRole('dialog', { name: 'Choose a layout', exact: true }); await layout.getByRole('button', { name: 'Import from clipboard', exact: true }).click();
+   const layout = page.locator('.room-talents-settings'); await layout.getByRole('button', { name: 'Import from clipboard', exact: true }).click();
   const paste = page.getByRole('dialog', { name: 'Import from clipboard', exact: true }); await paste.getByLabel('Tree JSON', { exact: true }).fill('{bad'); await paste.getByRole('button', { name: 'Review import', exact: true }).click(); await expect(page.locator('.v-snackbar')).toContainText('not valid');
   await paste.getByLabel('Tree JSON', { exact: true }).fill(JSON.stringify({ ...data, version: 99 })); await paste.getByRole('button', { name: 'Review import', exact: true }).click(); await expect(page.locator('.v-snackbar')).toContainText('not supported');
   data.tree.parentTreeId = 'missing-parent'; data.tree.nodes[0].linkedTreeId = 'missing-target';
@@ -50,7 +50,7 @@ test('talents clipboard import supports manual paste, cancellation, validation, 
   await expect(page.getByRole('heading', { name: 'Warrior', exact: true })).toHaveCount(2); const saved = writes.findLast(write => write.payload.op === 'save').payload.tree; expect(saved.id).not.toBe(data.tree.id); expect(saved.parentTreeId).toBeNull(); expect(saved.nodes[0].linkedTreeId).toBeNull();
   data.tree.name = 'Clipboard tree'; const clipboardJSON = JSON.stringify(data);
   await page.evaluate(text => Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { readText: async () => text } }), clipboardJSON);
-  await page.getByRole('button', { name: 'Add Talent Tree', exact: true }).click(); await layout.getByRole('button', { name: 'Import from clipboard', exact: true }).click();
+   await layout.getByRole('button', { name: 'Import from clipboard', exact: true }).click();
   await expect(paste.getByLabel('Tree JSON', { exact: true })).toHaveValue(clipboardJSON); await paste.getByRole('button', { name: 'Review import', exact: true }).click(); await preview.getByRole('combobox').click(); await page.getByRole('option', { name: 'No parent (top-level tree)', exact: true }).click(); await preview.getByRole('button', { name: 'Import tree', exact: true }).click();
   await expect(preview).toBeHidden(); await expect(page.getByRole('heading', { name: 'Clipboard tree', exact: true })).toBeVisible(); expect(writes.filter(write => write.payload.op === 'save')).toHaveLength(2);
 });
@@ -59,9 +59,9 @@ for (const choice of ['replacement', 'none', 'existing'] as const) {
   test(`talents child import requires a parent decision and preserves ${choice} choice`, async ({ page }, info) => {
     await page.emulateMedia({ reducedMotion: 'reduce' }); await page.setViewportSize({ width: 1440, height: 1000 });
     const writes = await setup(page, 'dark', 'creator', false, { talents: true });
-    const imported = newTalentTree('incoming-child', 'classic'); imported.name = choice === 'replacement' ? 'Warrior' : 'Imported child'; imported.parentTreeId = choice === 'existing' ? 'talent-tree' : 'unavailable-parent';
-    await page.getByRole('button', { name: 'Room settings', exact: true }).click(); await navigate(page, 'Talent Trees'); await page.getByRole('button', { name: 'Add Talent Tree', exact: true }).click();
-    const layout = page.getByRole('dialog', { name: 'Choose a layout', exact: true }), choosing = page.waitForEvent('filechooser'); await layout.getByRole('button', { name: 'Import JSON file', exact: true }).click(); await (await choosing).setFiles({ name: 'child.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(imported)) });
+    const imported = newTalentTree('incoming-child'); imported.name = choice === 'replacement' ? 'Warrior' : 'Imported child'; imported.parentTreeId = choice === 'existing' ? 'talent-tree' : 'unavailable-parent';
+    await page.getByRole('button', { name: 'Room settings', exact: true }).click(); await navigate(page, 'Talent Trees');
+    const layout = page.locator('.room-talents-settings'), choosing = page.waitForEvent('filechooser'); await layout.getByRole('button', { name: 'Import JSON file', exact: true }).click(); await (await choosing).setFiles({ name: 'child.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(imported)) });
     const preview = page.getByRole('dialog', { name: 'Review import', exact: true }), confirm = preview.getByRole('button', { name: 'Import tree', exact: true }); await expect(preview).toBeVisible();
     expect(writes.filter(write => write.payload.op === 'save')).toHaveLength(0);
     if (choice === 'existing') { await expect(preview.getByRole('combobox')).toHaveCount(0); await expect(confirm).toBeEnabled(); }

@@ -73,7 +73,7 @@ export async function handleTalentAction(action: TalentAction): Promise<TalentRe
         if (p.op !== 'read' && p.revision !== revision)
             throw new ConflictError('Talent data changed. Reload and try again.');
         const rows = await query<Row[]>('SELECT id, data, hidden FROM room_talent_trees WHERE room_id = ? ORDER BY id', [p.roomId]);
-        const trees = rows.map(r => decode<TalentTree>(r.data));
+        const trees = rows.map(r => validateTalentTree(decode<unknown>(r.data)));
         const hidden = Object.fromEntries(rows.map(r => [r.id, decode<string[]>(r.hidden)]));
         const playerRows = await query<Row[]>('SELECT user_id, data FROM room_talent_players WHERE room_id = ?', [p.roomId]);
         const players = new Map(playerRows.map(r => [r.user_id, normalizeTalentPlayer(decode<TalentPlayer>(r.data))]));
@@ -114,8 +114,6 @@ export async function handleTalentAction(action: TalentAction): Promise<TalentRe
                 }
             }
             const previous = p.op === 'save' ? trees.find(t => t.id === next!.id) : tree;
-            if (previous && next && previous.layout !== next.layout)
-                throw new BadRequestError('Layout cannot change after creation');
             if (!previous && trees.length >= 50)
                 throw new BadRequestError('A room supports at most 50 talent trees');
             if (next) {

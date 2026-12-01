@@ -44,8 +44,9 @@ Parent trees organize navigation only. Reject cycles and cross-room references. 
 
 Keep editor changes in the local tree draft until Save. Sidebar Apply commits its local fields; Cancel discards them without undoing independent canvas moves. Context panels are deliberately nonmodal so the canvas remains usable; Escape closes a sidebar before the editor. Provide touch/keyboard actions alongside right-click and drag.
 
-- Classic, Centered and Free layouts share validation. Centered layouts accept zero or 2–50 starting nodes matching the root count. Free subtree regions cannot overlap; invalid drops/resizes restore original positions.
-- Subtree moves carry contained nodes. Border/corner resizing preserves node positions, respects minimum bounds and recomputes membership after valid drops. Retain manual bounds, including in Centered layouts.
+- All trees use free positions. Add Talent Tree opens the editor directly; file and clipboard import actions sit inside the Add Talent Tree tile alongside the create action. Subtree rectangles cannot overlap, and node membership follows their rectangle.
+- Annotation shapes share Rectangle, Rounded rectangle, Ellipse, Diamond, Circle, Triangle, Hexagon and Octagon choices. Shapes support text formatting, movement, resizing and deletion. Shape transforms include horizontal/vertical flips, quarter-turn buttons, custom rotation angles and reset; transforms affect the geometry inside its bounds while text stays upright. Transforms persist through save/export and viewer rendering. Definitions accept up to 101 decorations, each at least 24 × 24 px, including converted legacy hubs.
+- Subtree moves carry contained nodes. Border/corner resizing preserves node positions, respects minimum bounds and recomputes membership after valid drops. Preserve saved subtree bounds.
 - Preserve pan/zoom coordinate transforms, 20-unit snapping, major-grid/subtree-center alignment and keyboard alternatives. Screen-space snapping tolerances must remain consistent at different zoom levels. Double-click creation uses the pointer position without rearranging existing nodes.
 - Connection endpoints save border choices. Reject cycles, duplicates and self-links. Per-connection line/arrow overrides inherit independently from tree defaults; resetting one must not reset the other.
 - Node colors, rank names/descriptions, active/passive shapes and decorative shapes survive save/export/player rendering. Decorations are plain-text visual metadata, may extend outside subtrees and never affect allocation or membership.
@@ -63,6 +64,12 @@ Archive hides the tree but preserves definition, balances, builds, hierarchy and
 
 ## Migration and verification
 
+Classic and centered definitions are converted by `talent-layout-compat.ts` at validation/import boundaries. Persisted definitions are migrated during schema setup before serving traffic, including archived trees and disabled rooms. A room transaction locks its room row, validates the entire catalog, writes converted definitions and increments the talent revision once. Failures roll back the room and identify the failing tree; repeated setup makes no further changes. Player records, hidden lists, payments and balances are untouched.
+
+Conversion preserves IDs and talent prerequisites. Centered hubs become ordinary shapes; radial guides and implicit hub lines disappear. Valid geometry stays unchanged. Conflicting subtree groups are relocated without changing membership; extreme coordinates use deterministic bounded packing. Keep compatibility recognition confined to the input converter and migration query. Version-1 exports and plain legacy JSON remain importable; new exports contain only `layout: 'free'` and current options.
+
 Run `npm run db:update` before deploying matching client/API versions. Talent tables are additive/idempotent and preserve other room settings/balances. JSON payment/definition additions retain legacy readers; do not rewrite purchases during migration.
 
 Run `npm run test:frontend`, `npm run test:talents:browser`, `npm run server:test:talents`, `npm run server:typecheck` and `npm run build`. Test revision conflicts, exact historical refunds, hidden-state filtering, automatic chains, archive/restore and import/export when changing domain behavior. For canvas work, include zoomed dragging, overlap rollback, keyboard/touch, focus and mobile overflow. See [testing](../../guides/testing.md) for MySQL and browser setup.
+
+The editor offers Save to persist changes and continue editing, plus Save and close to finish. Both preserve the reset-confirmation flow and use the updated revision after a successful save. Hovering or keyboard-focusing a viewer node highlights its parent prerequisites and node requirements for the next rank with a bright outline and full-opacity icons.

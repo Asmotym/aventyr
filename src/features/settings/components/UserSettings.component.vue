@@ -7,7 +7,7 @@
     </header>
     <div class="user-settings__workspace">
       <aside class="user-settings__navigation">
-        <v-tabs v-model="activeTab" :direction="smAndDown ? 'horizontal' : 'vertical'" color="primary" hide-slider show-arrows>
+        <v-tabs v-model="activeTab" :direction="smAndDown ? 'horizontal' : 'vertical'" color="on-accent" hide-slider show-arrows>
           <v-tab value="general" prepend-icon="mdi-account-cog-outline">{{ t('settings.tabs.general') }}</v-tab>
           <v-tab value="rooms" prepend-icon="mdi-dice-multiple-outline">{{ t('settings.tabs.rooms') }}</v-tab>
           <v-tab value="api" prepend-icon="mdi-code-braces">{{ t('settings.tabs.api') }}</v-tab>

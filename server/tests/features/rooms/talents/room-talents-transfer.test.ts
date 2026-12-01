@@ -3,7 +3,7 @@ import test from 'node:test';
 import { duplicateTalentName,parseTalentExport,prepareTalentImport,talentImportSummary,type TalentTreeExport } from '../../../../../shared/rooms/talent-transfer';
 import { emptyConditions,newTalentTree } from '../../../../../shared/rooms/talents.types';
 function fixture(): TalentTreeExport {
-    const tree = newTalentTree('original', 'free'); tree.name = 'Circuit'; tree.currency = 'both'; tree.description = 'Complete definition'; tree.parentTreeId = 'parent'; tree.accessMode = 'restricted'; tree.imageId = 'art';
+    const tree = newTalentTree('original'); tree.name = 'Circuit'; tree.currency = 'both'; tree.description = 'Complete definition'; tree.parentTreeId = 'parent'; tree.accessMode = 'restricted'; tree.imageId = 'art';
     tree.options = { ...tree.options, iconsOnly: false, connectionStyle: 'square', connectionArrow: 'diamond', selectSubtree: true };
     tree.subtrees = [{ id: 'branch', name: 'Branch', description: 'Description', icon: 'mdi-star', imageId: 'art', x: 0, y: 0, width: 500, height: 500, maxPoints: 7, boundsMode: 'manual' }];
     tree.nodes = ['first', 'second'].map((id, index) => ({ id, name: id, description: 'Node description', autoUnlock: index === 0, category: 'active', color: 'teal', cost: 3, linkedTreeId: 'linked', subtreeId: 'branch', x: 100, y: 100 + index * 150, icon: 'mdi-star', imageId: 'art', parentMode: 'any', conditions: emptyConditions(), hide: emptyConditions(), levels: [{ id: 'rank-1', name: 'First rank', description: 'Rank text', conditions: emptyConditions() }, { id: 'rank-2', cost: 0, conditions: { mode: 'all', items: [{ type: 'node', nodeId: 'first', amount: 1 }] } }] }));
@@ -13,7 +13,7 @@ function fixture(): TalentTreeExport {
 }
 test('Tree export round-trip retains every setting and internal reference in a separate tree', () => {
     const data = fixture(), parsed = parseTalentExport(JSON.stringify(data)); assert.deepEqual(parsed, data);
-    const parent = newTalentTree('parent', 'classic'), linked = newTalentTree('linked', 'classic'); parent.name = 'Parent'; linked.name = 'Linked';
+    const parent = newTalentTree('parent'), linked = newTalentTree('linked'); parent.name = 'Parent'; linked.name = 'Linked';
     const result = prepareTalentImport(parsed, [data.tree, parent, linked], 'new-tree');
     assert.deepEqual(result.tree, { ...data.tree, id: 'new-tree' }); assert.equal(result.missingParentId, null); assert.equal(result.disconnected, 0); assert.equal(result.missingImages, 0);
     assert.deepEqual(talentImportSummary(result.tree), { nodes: 2, ranks: 4, connections: 1, subtrees: 1, shapes: 1, images: 1 });
@@ -37,7 +37,7 @@ test('Invalid files and malformed embedded images are rejected before any import
     data.tree.edges.push({ parent: 'second', child: 'first' }); assert.throws(() => parseTalentExport(JSON.stringify(data)), /cycle/);
 });
 test('Duplicate names ignore case, repeated whitespace and Unicode presentation', () => {
-    const tree = newTalentTree('existing', 'classic'); tree.name = 'Talent Tree';
+    const tree = newTalentTree('existing'); tree.name = 'Talent Tree';
     for (const name of ['talent tree', ' TALENT   Tree ', 'Ｔａｌｅｎｔ Tree']) assert.equal(duplicateTalentName(name, [tree]), true);
     assert.equal(duplicateTalentName('Talent Tree (2)', [tree]), false);
 });

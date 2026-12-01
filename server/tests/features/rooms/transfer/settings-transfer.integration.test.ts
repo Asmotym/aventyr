@@ -47,11 +47,11 @@ test('settings transfer: authorization, preview binding, atomicity, remapping an
     assert.equal((await db.query<Array<{ name: string }>>('SELECT name FROM rooms WHERE id = ?', [roomId]))[0]!.name, 'Concurrent edit');
     assert.equal((await db.query<unknown[]>('SELECT id FROM room_dices WHERE room_id = ?', [roomId])).length, 2);
     await db.query('DROP TRIGGER fail_transfer');
-    const old = newTalentTree('old', 'classic'); old.name = 'Old';
+    const old = newTalentTree('old'); old.name = 'Old';
     await db.execute('INSERT INTO room_talent_trees (room_id, id, data, hidden) VALUES (?, ?, ?, ?)', [roomId, old.id, JSON.stringify(old), '[]']);
     const player = { global: 12, trees: { old: 5 }, progress: { old: { selectedSubtree: null, levels: {} } } };
     await db.execute('INSERT INTO room_talent_players (room_id, user_id, data) VALUES (?, ?, ?)', [roomId, 'player', JSON.stringify(player)]);
-    const tree = newTalentTree('new', 'classic'); tree.name = 'New';
+    const tree = newTalentTree('new'); tree.name = 'New';
     const talents = emptySettingsPackage(); talents.sections.talents = { values: { enabled: true }, lists: { trees: [tree as unknown as Record<string, unknown>] } };
     const tp = await run('previewSettingsImport', { ...actor, package: talents, mode: 'replace' }); assert.ok(tp.settingsPreview); assert.equal(tp.settingsPreview.changes[0]!.archived.length, 1);
     await run('importSettings', { ...actor, package: talents, mode: 'replace', token: tp.settingsPreview.token });
@@ -61,7 +61,7 @@ test('settings transfer: authorization, preview binding, atomicity, remapping an
     assert.ok(trees.some(tree => tree.id !== 'old' && tree.id !== 'new'));
     assert.deepEqual(decode((await db.query<Array<{ data: unknown }>>('SELECT data FROM room_talent_players WHERE room_id = ?', [roomId]))[0]!.data), player);
     // Images are bundled, validated and remapped; linked trees retain their graph references.
-    const child = newTalentTree('child', 'classic'); child.name = 'Child'; child.parentTreeId = 'new';
+    const child = newTalentTree('child'); child.name = 'Child'; child.parentTreeId = 'new';
     const image = await (await import('sharp')).default({ create: { width: 4, height: 4, channels: 3, background: '#ff0000' } }).webp().toBuffer();
     tree.imageId = 'source-art';
     const linked = emptySettingsPackage(); linked.sections.talents = { values: {}, lists: { trees: [tree, child] as unknown as Record<string, unknown>[] } };

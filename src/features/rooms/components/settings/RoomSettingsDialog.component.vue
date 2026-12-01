@@ -22,7 +22,7 @@
         <div class="room-settings-dialog__mobile-heading"><v-btn prepend-icon="mdi-menu" variant="tonal" :aria-expanded="navigationOpen" @click="navigationOpen = !navigationOpen">{{ t('roomRework.navigation') }}</v-btn><strong>{{ navigation.find(item => item.value === settingsTab)?.title }}</strong></div>
         <div class="room-settings-dialog__layout">
         <nav class="room-settings-dialog__navigation" :class="{ 'room-settings-dialog__navigation--open': navigationOpen }" :aria-label="t('roomRework.navigation')">
-          <v-list nav><v-list-item v-for="item in navigation" :key="item.value" :active="settingsTab === item.value" :aria-current="settingsTab === item.value ? 'page' : undefined" :prepend-icon="item.icon" :title="item.title" @click="settingsTab = item.value; navigationOpen = false" /></v-list>
+          <v-list nav color="accent" variant="flat"><v-list-item v-for="item in navigation" :key="item.value" :active="settingsTab === item.value" :aria-current="settingsTab === item.value ? 'page' : undefined" :prepend-icon="item.icon" :title="item.title" @click="settingsTab = item.value; navigationOpen = false" /></v-list>
         </nav>
 
         <v-window v-model="settingsTab">

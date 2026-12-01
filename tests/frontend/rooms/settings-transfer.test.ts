@@ -11,7 +11,7 @@ test('settings package supports partial sections and preserves false and zero va
 test('legacy award arrays and talent packages adapt to global sections', () => {
     const awards = [{ name: 'Hero', diceResults: [20], diceNotations: ['d20'] }];
     assert.deepEqual(parseSettingsPackage(JSON.stringify(awards)).sections.rollAwards?.lists.awards, awards);
-    const tree = newTalentTree('tree', 'classic'); tree.name = 'Hero';
+    const tree = newTalentTree('tree'); tree.name = 'Hero';
     const parsed = parseSettingsPackage(JSON.stringify({ format: 'aventyr-talent-tree', version: 1, tree, images: {} }));
     assert.equal(parsed.sections.talents?.lists.trees?.[0]?.id, 'tree');
 });
@@ -23,7 +23,7 @@ test('rejects invalid versions, scalar values, unknown sections, malformed trees
     assert.throws(() => parseSettingsPackage(JSON.stringify({ ...data, sections: { room: { values: { name: {} }, lists: {} } } })), /Invalid setting/);
     data.sections.talents = { values: {}, lists: { trees: [{ id: 'bad' }] } };
     assert.throws(() => parseSettingsPackage(JSON.stringify(data)));
-    const tree = newTalentTree('tree', 'classic'); tree.name = 'Hero'; tree.imageId = 'missing';
+    const tree = newTalentTree('tree'); tree.name = 'Hero'; tree.imageId = 'missing';
     data.sections.talents.lists.trees = [tree as unknown as Record<string, unknown>];
     assert.throws(() => parseSettingsPackage(JSON.stringify(data)), /images are missing/);
 });
@@ -32,7 +32,7 @@ test('selection cannot leave dangling dice or talent dependencies', () => {
     assert.throws(() => validateTransferDependencies(data), /categories/);
     data.sections.dices.lists.categories = [{ id: 'combat', name: 'Combat' }];
     validateTransferDependencies(data);
-    const tree = newTalentTree('child', 'classic'); tree.name = 'Child'; tree.parentTreeId = 'parent';
+    const tree = newTalentTree('child'); tree.name = 'Child'; tree.parentTreeId = 'parent';
     data.sections.talents = { values: {}, lists: { trees: [tree as unknown as Record<string, unknown>] } };
     assert.throws(() => validateTransferDependencies(data), /parent/);
 });

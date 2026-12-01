@@ -43,6 +43,11 @@
     max-width: 100%;
     white-space: normal;
   }
+  &__talent-global-controls :deep(.v-btn__content) {
+    min-width: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
   &__talent-gallery-heading {
     margin: 28px 0 16px;
   }
@@ -77,19 +82,6 @@
   }
 }
 
-.room-talents-settings__talent-layout-badge {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  position: absolute;
-  bottom: 10px;
-  left: 12px;
-  padding: 4px 8px;
-  border: 1px solid var(--talent-border);
-  border-radius: 7px;
-  font-size: 10px;
-  background: rgb(var(--v-theme-surface));
-}
 
 .talent-tree-card {
   &__body {
@@ -169,19 +161,39 @@
     justify-content: center;
     gap: 12px;
     min-height: 280px;
-    padding: 24px;
+    padding: 16px;
     border: 1.5px dashed rgba(var(--v-theme-primary), .32);
     border-radius: 14px;
     background: var(--talent-tint);
     color: rgb(var(--v-theme-primary));
-    cursor: pointer;
     transition: background 180ms ease,border-color 180ms ease;
   }
-  &__talent-add-tile:hover {
+  &__talent-add-tile:hover,&__talent-add-tile:focus-within {
     background: rgba(var(--v-theme-primary), .1);
     border-color: rgb(var(--v-theme-primary));
   }
-  &__talent-add-tile > span {
+  &__talent-create-action {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    width: 100%;
+    padding: 12px 4px;
+    text-align: center;
+    cursor: pointer;
+  }
+  &__talent-create-action:focus-visible {
+    outline: 2px solid rgb(var(--v-theme-primary));
+    outline-offset: 2px;
+    border-radius: 8px;
+  }
+  &__talent-create-action:disabled {
+    cursor: default;
+    opacity: .5;
+  }
+  &__talent-create-action > span {
     display: grid;
     place-items: center;
     width: 60px;
@@ -197,58 +209,13 @@
     max-width: 200px;
     line-height: 1.6;
   }
-  &__talent-layout-intro,&__talent-dialog-hint {
+  &__talent-dialog-hint {
     color: var(--talent-muted);
     font-size: 13px;
     line-height: 1.7;
     margin-bottom: 20px;
   }
-  &__talent-layout-choices {
-    display: grid;
-    grid-template-columns: repeat(3,minmax(0,1fr));
-    gap: 14px;
-  }
-  &__talent-layout-choice {
-    position: relative;
-    display: flex;
-    flex-direction: column;
-    text-align: left;
-    border: 1px solid var(--talent-border);
-    border-radius: 14px;
-    overflow: hidden;
-    cursor: pointer;
-    padding-bottom: 24px;
-    transition: border-color 180ms ease,background 180ms ease;
-  }
-  &__talent-layout-choice:hover,&__talent-layout-choice:focus-visible {
-    border-color: rgb(var(--v-theme-primary));
-    background: var(--talent-tint);
-    outline: none;
-  }
-  &__talent-layout-choice > svg {
-    height: 120px;
-    background: var(--talent-tint);
-    border-bottom: 1px solid var(--talent-border);
-  }
-  &__talent-layout-choice > div {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 18px 16px 8px;
-    color: rgb(var(--v-theme-primary));
-    font-size: 14px;
-  }
-  &__talent-layout-choice > p {
-    color: var(--talent-muted);
-    padding: 0 16px;
-    font-size: 12px;
-    line-height: 1.7;
-  }
-  &__talent-layout-arrow {
-    display: flex;
-    margin: 12px 16px 0;
-    color: rgb(var(--v-theme-primary));
-  }
+
   &__talent-member-list {
     border: 1px solid var(--talent-border);
     border-radius: 12px;
@@ -309,28 +276,7 @@
       flex-direction: column;
       align-items: stretch;
     }
-    &__talent-layout-choices {
-      grid-template-columns: 1fr;
-    }
-    &__talent-layout-choice {
-      display: grid;
-      grid-template-columns: 110px 1fr;
-      padding: 0;
-    }
-    &__talent-layout-choice > svg {
-      grid-row: 1/4;
-      height: 100%;
-      min-height: 140px;
-      border-bottom: 0;
-      border-right: 1px solid var(--talent-border);
-    }
-    &__talent-layout-choice > div {
-      padding-top: 16px;
-    }
-    &__talent-layout-arrow {
-      margin-top: 4px;
-      margin-bottom: 12px;
-    }
+
     &__talent-member-row {
       gap: 8px;
       padding: 12px;
@@ -342,7 +288,7 @@
 }
 
 @media (prefers-reduced-motion:reduce) {
-  .talent-tree-card,.room-talents-settings__talent-add-tile,.room-talents-settings__talent-layout-choice {
+  .talent-tree-card,.room-talents-settings__talent-add-tile {
     transition: none;
   }
 }
@@ -360,38 +306,24 @@
   &__talent-member-row {
     flex-wrap: wrap;
   }
-  &__talent-import-options {
-    margin-top: 24px;
-    padding-top: 22px;
-    border-top: 1px solid var(--talent-border);
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 12px;
-  }
-  &__talent-import-options > div {
-    display: flex;
-    gap: 12px;
-    align-items: center;
-    flex: 1 1 190px;
-  }
-  &__talent-import-options > div > .v-icon {
-    color: rgb(var(--v-theme-primary));
-  }
-  &__talent-import-options span {
+  &__talent-import-actions {
     display: flex;
     flex-direction: column;
-    gap: 5px;
+    gap: 8px;
+    width: 100%;
+    padding-top: 12px;
+    border-top: 1px solid var(--talent-border);
   }
-  &__talent-import-options strong {
-    font-size: 13px;
-  }
-  &__talent-import-options small {
-    color: var(--talent-muted);
+  &__talent-import-actions .v-btn {
+    width: 100%;
+    max-width: 100%;
+    height: auto;
+    min-height: 36px;
     font-size: 11px;
   }
-  &__talent-import-options .v-btn {
-    font-size: 11px;
+  &__talent-import-actions :deep(.v-btn__content) {
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
   &__talent-archives-footer {
     display: flex;

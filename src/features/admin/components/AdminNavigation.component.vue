@@ -1,6 +1,6 @@
 <template>
   <nav :aria-label="t('admin.navigation.label')" class="admin-navigation">
-    <v-list bg-color="transparent" color="primary" nav>
+    <v-list bg-color="transparent" color="accent" variant="flat" nav>
       <v-list-item :to="{ name: HomeRoutes.AdminUsers }" :active="route.name === HomeRoutes.AdminUsers" prepend-icon="mdi-account-group-outline" :title="t('admin.navigation.users')" @click="emit('navigate')" />
       <v-list-item :to="{ name: HomeRoutes.AdminArticles }" :active="articlesActive" :aria-current="route.name === HomeRoutes.AdminArticles ? 'page' : undefined" prepend-icon="mdi-file-document-multiple-outline" :title="t('admin.navigation.articles')" @click="emit('navigate')" />
       <v-list-item class="admin-navigation__child" :to="{ name: HomeRoutes.AdminArticles }" :active="route.name === HomeRoutes.AdminArticles" :title="t('admin.navigation.manageArticles')" @click="emit('navigate')" />

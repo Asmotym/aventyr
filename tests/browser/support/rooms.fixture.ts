@@ -8,7 +8,6 @@ export interface FixtureOptions {
   talents?: boolean;
   talentDesign?: boolean;
   talentFree?: boolean;
-  talentCentered?: boolean;
   talentConnectors?: boolean;
   talentLongDescription?: boolean;
   talentRequirements?: boolean;
@@ -36,13 +35,12 @@ export async function setup(page: Page, theme = 'dark', role = 'creator', awards
   const listedRooms = [room, ...Array.from({ length: (options.roomCount ?? 1) - 1 }, (_, i) => ({ ...room, id: `room-${i}`, name: `Adventure ${i}` }))];
   const member = { userId: 'owner', username: 'Owner', avatar: '', role, permissionOverrides: options.permissionOverrides ?? {}, nickname: null };
   const snapshot = { roomId: 'room', version: 2, settings, rules: [], triggers: [] as any[], conditions: [] as any[], effects: [] as any[], balances: [{ userId: 'owner', username: 'Owner', points: 2 }] };
-  const talentTree = newTalentTree('talent-tree', 'classic'); talentTree.name = 'Warrior'; talentTree.currency = 'both';
+  const talentTree = newTalentTree('talent-tree'); talentTree.name = 'Warrior'; talentTree.currency = 'both';
   talentTree.nodes.push({ id: 'strength', name: 'Strength', description: 'Become stronger', icon: 'mdi-sword', imageId: null, subtreeId: null, x: 100, y: 100, parentMode: 'all', conditions: emptyConditions(), hide: emptyConditions(), levels: [{ id: 'rank1', conditions: emptyConditions() }, { id: 'rank2', conditions: emptyConditions() }] });
   const talentPlayer = emptyTalentPlayer(); talentPlayer.global = 2; talentPlayer.trees[talentTree.id] = 1; talentPlayer.progress[talentTree.id] = emptyTalentProgress();
   const talents = { revision: 0, settings: { enabled: !!options.talents, globalEnabled: true, maxGlobal: 0 }, canManage: resolveRoomRights(role as any, options.permissionOverrides as any).manageTalentTrees, trees: options.talents ? [talentTree] : [], player: talentPlayer, states: {} as any, members: [{ userId: 'owner', name: 'Owner', player: talentPlayer }], hidden: {} };
   if (options.talentDesign) {
     if (options.talentFree) talentTree.layout = 'free';
-    if (options.talentCentered) talentTree.layout = 'centered';
     talentTree.description = 'Stand your ground. Shape a warrior who protects the party and turns the tide of battle.';
     talentTree.subtrees = ['Vanguard', 'Berserker'].map((name, index) => ({ id: 'path-' + index, name, description: 'Choose your path.', icon: index ? 'mdi-axe-battle' : 'mdi-shield-outline', imageId: null, maxPoints: 0, x: index * 320, y: 0, width: 280, height: 460 }));
     const names = ['Strength', 'Iron Will', 'Shield Wall', 'Last Stand', 'Fury', 'Battle Cry', 'Bloodlust', 'Unstoppable'];
@@ -51,7 +49,7 @@ export async function setup(page: Page, theme = 'dark', role = 'creator', awards
     talentTree.edges = [{ parent: 'strength', child: 'talent-1' }, { parent: 'strength', child: 'talent-2' }, { parent: 'talent-1', child: 'talent-3' }, { parent: 'talent-2', child: 'talent-3' }, { parent: 'talent-4', child: 'talent-5' }, { parent: 'talent-4', child: 'talent-6' }, { parent: 'talent-5', child: 'talent-7' }, { parent: 'talent-6', child: 'talent-7' }];
     talentPlayer.trees[talentTree.id] = 3; talentPlayer.progress[talentTree.id]!.levels.strength = ['tree', 'tree', 'tree']; talentPlayer.progress[talentTree.id]!.levels['talent-1'] = ['global'];
     for (const [name, layout, icon, description] of [['Arcanist', 'centered', 'mdi-auto-fix', 'Explore the arcane arts and weave a different kind of magic.'], ['Wayfinder', 'free', 'mdi-compass-outline', 'Find your own way through uncharted lands.']] as const) {
-      const other = newTalentTree(name.toLowerCase(), layout); other.name = name; other.icon = icon; other.description = description; other.nodes = talentTree.nodes.map((node, index) => { const angle = Math.floor(index / 2) * Math.PI / 2 + Math.PI / 4; const radius = index % 2 ? 320 : 160; return { ...node, subtreeId: null, x: layout === 'centered' ? Math.round(600 + Math.cos(angle) * radius - 32) : (index % 4) * 160 + 60, y: layout === 'centered' ? Math.round(500 + Math.sin(angle) * radius - 32) : Math.floor(index / 4) * 200 + (index % 2 ? 120 : 60) }; }); other.edges = [0, 2, 4, 6].map(index => ({ parent: other.nodes[index]!.id, child: other.nodes[index + 1]!.id })); other.currency = 'both'; talents.trees.push(other); talentPlayer.trees[other.id] = 2;
+      const other = newTalentTree(name.toLowerCase()); other.name = name; other.icon = icon; other.description = description; other.nodes = talentTree.nodes.map((node, index) => { const angle = Math.floor(index / 2) * Math.PI / 2 + Math.PI / 4; const radius = index % 2 ? 320 : 160; return { ...node, subtreeId: null, x: layout === 'centered' ? Math.round(600 + Math.cos(angle) * radius - 32) : (index % 4) * 160 + 60, y: layout === 'centered' ? Math.round(500 + Math.sin(angle) * radius - 32) : Math.floor(index / 4) * 200 + (index % 2 ? 120 : 60) }; }); other.edges = [0, 2, 4, 6].map(index => ({ parent: other.nodes[index]!.id, child: other.nodes[index + 1]!.id })); other.currency = 'both'; talents.trees.push(other); talentPlayer.trees[other.id] = 2;
     }
   }
   if (options.talentConnectors) {
@@ -65,8 +63,8 @@ export async function setup(page: Page, theme = 'dark', role = 'creator', awards
   if (options.talentConditionGroups) talentTree.nodes[7]!.subtreeId = null;
   if (options.talentLongDescription) talentTree.nodes[0]!.description = 'A long description of this talent and its effects.\n'.repeat(80);
   if (options.talentProgression) {
-    const advanced = newTalentTree('advanced', 'classic'); advanced.name = 'Advanced'; advanced.nodes = [{ ...talentTree.nodes[0]!, id: 'focus', name: 'Focus' }];
-    const notes = newTalentTree('notes', 'classic'); notes.name = 'Mastery Notes'; notes.parentTreeId = advanced.id; notes.nodes = [{ ...talentTree.nodes[0]!, id: 'study', name: 'Study' }];
+    const advanced = newTalentTree('advanced'); advanced.name = 'Advanced'; advanced.nodes = [{ ...talentTree.nodes[0]!, id: 'focus', name: 'Focus' }];
+    const notes = newTalentTree('notes'); notes.name = 'Mastery Notes'; notes.parentTreeId = advanced.id; notes.nodes = [{ ...talentTree.nodes[0]!, id: 'study', name: 'Study' }];
     talents.trees.push(advanced, notes);
   }
   if (options.talentLinkedPaths) {

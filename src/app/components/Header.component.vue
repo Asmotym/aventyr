@@ -95,7 +95,7 @@
 
           <v-card class="app-header__mobile-menu-card">
             <div class="app-header__mobile-menu-brand"><v-icon icon="mdi-compass-rose" size="22" /><span>{{ t('common.title') }}</span></div>
-            <v-list nav>
+            <v-list nav color="accent" variant="flat">
               <v-list-item
                 prepend-icon="mdi-home-outline"
                 :title="t('navigation.home')"

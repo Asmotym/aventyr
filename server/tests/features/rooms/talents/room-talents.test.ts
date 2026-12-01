@@ -5,7 +5,7 @@ import { conditionsMet,hiddenNodes,nodeStates,paidTotals,rankCost,synchronizeAut
 import { TALENT_COLORS,emptyConditions,emptyTalentPlayer,emptyTalentProgress,newTalentTree,type TalentNode } from '../../../../../shared/rooms/talents.types';
 const settings = { enabled: true, globalEnabled: true, maxGlobal: 0 };
 function fixture() {
-    const tree = newTalentTree('tree', 'classic'); tree.name = 'Talents'; tree.currency = 'both';
+    const tree = newTalentTree('tree'); tree.name = 'Talents'; tree.currency = 'both';
     const node = (id: string): TalentNode => ({ id, name: id, description: '', icon: null, imageId: null, subtreeId: null, x: 0, y: 0, parentMode: 'all', conditions: emptyConditions(), hide: emptyConditions(), levels: [{ id: id + '_1', conditions: emptyConditions() }, { id: id + '_2', conditions: emptyConditions() }] });
     tree.nodes = ['root', 'other', 'child'].map(node); tree.edges = [{ parent: 'root', child: 'child' }, { parent: 'other', child: 'child' }];
     const player = emptyTalentPlayer(); player.global = 4; player.progress.tree = emptyTalentProgress();
@@ -64,7 +64,7 @@ test('Validation rejects malformed graphs, cycles, references and overlapping fr
     for (const change of [
         (t: typeof tree) => t.edges.push({ parent: 'child', child: 'root' }),
         (t: typeof tree) => t.nodes.push(t.nodes[0]!),
-        (t: typeof tree) => { t.options.startingNodes = 1; },
+
         (t: typeof tree) => { t.nodes[0]!.x = Infinity; },
         (t: typeof tree) => { t.nodes[0]!.conditions.items.push({ type: 'node', nodeId: 'missing', amount: 1 }); },
         (t: typeof tree) => { t.nodes[0]!.id = '__proto__'; }
@@ -76,6 +76,7 @@ test('Validation rejects malformed graphs, cycles, references and overlapping fr
 test('Subtree manual bounds preserve saved dimensions and reject unknown modes', () => {
     const { tree } = fixture();
     tree.subtrees = [{ id: 'sub', name: 'Subtree', description: '', icon: null, imageId: null, maxPoints: 0, x: -40, y: -20, width: 360, height: 560, boundsMode: 'manual' }];
+    tree.nodes.forEach(node => node.subtreeId = 'sub');
     assert.deepEqual(validateTalentTree(tree).subtrees[0], tree.subtrees[0]);
     const legacy = structuredClone(tree); delete legacy.subtrees[0]!.boundsMode;
     assert.equal(validateTalentTree(legacy).subtrees[0]!.boundsMode, undefined);
@@ -175,16 +176,16 @@ test('Unmet prerequisite groups preserve all/any logic and next-rank progress', 
 test('Decorative shapes validate and do not affect talent allocation or builds', () => {
     const { tree, player, progress } = fixture(), before = nodeStates(tree, player, settings), valid = validBuild(tree, progress);
     const decoration = { id: 'note', shape: 'rounded' as const, text: 'Warrior path\nStart here', color: 'primary' as const, fontSize: 16, bold: true, italic: true, underline: true, strikethrough: false, x: -200, y: 300, width: 240, height: 120 };
-    for (const shape of ['rectangle', 'rounded', 'ellipse', 'diamond'] as const) {
+    for (const shape of ['rectangle', 'rounded', 'ellipse', 'diamond', 'circle', 'triangle', 'hexagon', 'octagon'] as const) {
         tree.decorations = [{ ...decoration, shape }];
         assert.deepEqual(validateTalentTree(tree).decorations, tree.decorations);
         assert.deepEqual(nodeStates(tree, player, settings), before); assert.equal(validBuild(tree, progress), valid);
     }
-    for (const invalid of [{ bold: 'true' }, { italic: 1 }, { underline: null }, { strikethrough: [] }, { shape: 'triangle' }, { color: 'url(invalid)' }, { text: 'x'.repeat(4001) }, { fontSize: 0 }, { width: 79 }, { height: Infinity }, { x: NaN }]) {
+    for (const invalid of [{ bold: 'true' }, { italic: 1 }, { underline: null }, { strikethrough: [] }, { shape: 'unknown' }, { color: 'url(invalid)' }, { text: 'x'.repeat(4001) }, { fontSize: 0 }, { width: 23 }, { height: Infinity }, { x: NaN }]) {
         assert.throws(() => validateTalentTree({ ...tree, decorations: [{ ...decoration, ...invalid }] }), /Invalid decorative shape/);
     }
     assert.throws(() => validateTalentTree({ ...tree, decorations: [decoration, decoration] }), /Invalid decorative shapes/);
-    assert.throws(() => validateTalentTree({ ...tree, decorations: Array.from({ length: 101 }, (_, i) => ({ ...decoration, id: 'shape_' + i })) }), /Invalid decorative shapes/);
+    assert.throws(() => validateTalentTree({ ...tree, decorations: Array.from({ length: 102 }, (_, i) => ({ ...decoration, id: 'shape_' + i })) }), /Invalid decorative shapes/);
     delete tree.decorations; assert.doesNotThrow(() => validateTalentTree(tree));
 });
 
@@ -222,7 +223,7 @@ test('Variable costs enforce subtree caps using paid points, including free-rank
 
 test('Active linked-tree access, manual grants and hierarchy remain independent of saved builds', async () => {
     const { grantLinkedTrees, treeAccessible, validateTalentCatalog, talentTreeRows } = await import('../../../../../shared/rooms/talents');
-    const { tree, player, progress } = fixture(), target = newTalentTree('target', 'classic'), child = newTalentTree('child-tree', 'classic');
+    const { tree, player, progress } = fixture(), target = newTalentTree('target'), child = newTalentTree('child-tree');
     target.name = 'Target'; target.accessMode = 'restricted'; child.name = 'Child'; target.parentTreeId = tree.id; child.parentTreeId = target.id;
     tree.nodes[0]!.linkedTreeId = target.id; progress.levels.root = [{ tree: 0, global: 0 }];
     assert.equal(treeAccessible(target, player), false); grantLinkedTrees([tree, target, child], player); assert.equal(treeAccessible(target, player), true);
@@ -304,7 +305,7 @@ test('Automatic ranks do not bypass tree access, stay bounded for condition cycl
     const { tree, player, progress } = fixture(); tree.edges = []; tree.nodes[0]!.autoUnlock = true;
     tree.nodes[0]!.conditions.items = [{ type: 'node', nodeId: 'other', amount: 1 }]; tree.nodes[1]!.autoUnlock = true; tree.nodes[1]!.conditions.items = [{ type: 'node', nodeId: 'root', amount: 1 }];
     synchronizeTalentProgress([tree], player, settings); assert.equal(progress.levels.root?.length ?? 0, 0); assert.equal(progress.levels.other?.length ?? 0, 0);
-    const target = newTalentTree('auto-target', 'classic'); target.name = 'Target'; target.accessMode = 'restricted'; target.nodes = [{ ...structuredClone(tree.nodes[2]!), id: 'target-root', autoUnlock: true }];
+    const target = newTalentTree('auto-target'); target.name = 'Target'; target.accessMode = 'restricted'; target.nodes = [{ ...structuredClone(tree.nodes[2]!), id: 'target-root', autoUnlock: true }];
     tree.nodes[0]!.conditions = emptyConditions(); tree.nodes[0]!.linkedTreeId = target.id;
     synchronizeTalentProgress([target, tree], player, { ...settings, enabled: false }); assert.equal(progress.levels.root?.length ?? 0, 0);
     synchronizeTalentProgress([target, tree], player, settings, [tree.id]); assert.equal(player.progress[target.id], undefined);

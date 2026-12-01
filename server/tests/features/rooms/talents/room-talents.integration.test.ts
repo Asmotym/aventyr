@@ -22,7 +22,7 @@ test('Talent MySQL: schema, rights, wallets, revisions, privacy, refunds and con
         await assert.rejects(read('outsider'), { status: 403 });
         await assert.rejects(run({ op: 'settings', settings: { enabled: true, globalEnabled: true, maxGlobal: 2 } }, 'alice'), { status: 403 });
         await run({ op: 'settings', settings: { enabled: true, globalEnabled: true, maxGlobal: 2 } });
-        const tree = newTalentTree('tree', 'classic'); tree.name = 'Test'; tree.currency = 'both';
+        const tree = newTalentTree('tree'); tree.name = 'Test'; tree.currency = 'both';
         const node = (id: string): TalentNode => ({ id, name: id, description: 'Private details', icon: null, imageId: null, x: 100, y: 100, subtreeId: null, parentMode: 'all', conditions: emptyConditions(), hide: emptyConditions(), levels: [{ id: id + '1', conditions: emptyConditions() }] });
         tree.nodes = ['root', 'child'].map(node); tree.edges = [{ parent: 'root', child: 'child' }];
         await run({ op: 'save', tree }); await run({ op: 'balance', targetUserId: 'alice', points: 2 }); await run({ op: 'balance', targetUserId: 'alice', treeId: 'tree', points: 1 });
@@ -55,9 +55,9 @@ test('Talent MySQL: schema, rights, wallets, revisions, privacy, refunds and con
         assert.equal((await read('alice')).player.global, 3); assert.equal((await read('alice')).player.trees.tree, 1);
         await assert.rejects(run({ op: 'allocate', treeId: 'missing', nodeId: 'root' }, 'alice'), { status: 404 });
 
-        const specialization = newTalentTree('specialized', 'classic'); specialization.name = 'Specialized'; specialization.options.selectSubtree = true; specialization.options.refundSpecialization = false;
+        const specialization = newTalentTree('specialized'); specialization.name = 'Specialized'; specialization.options.selectSubtree = true; specialization.options.refundSpecialization = false;
         specialization.subtrees = ['a', 'b'].map((id, index) => ({ id, name: id, description: '', icon: null, imageId: null, maxPoints: 0, x: index * 200, y: 0, width: 160, height: 400 }));
-        specialization.nodes = ['aRoot', 'bRoot'].map((id, index) => ({ ...node(id), subtreeId: specialization.subtrees[index]!.id }));
+        specialization.nodes = ['aRoot', 'bRoot'].map((id, index) => ({ ...node(id), x: index * 200 + 40, subtreeId: specialization.subtrees[index]!.id }));
         await run({ op: 'save', tree: specialization }); await run({ op: 'balance', targetUserId: 'alice', treeId: specialization.id, points: 2 });
         await assert.rejects(run({ op: 'allocate', treeId: specialization.id, nodeId: 'aRoot' }, 'alice'), { status: 400 });
         await run({ op: 'select', treeId: specialization.id, subtreeId: 'a' }, 'alice');
@@ -71,7 +71,7 @@ test('Talent MySQL: schema, rights, wallets, revisions, privacy, refunds and con
         alice = await read('alice'); assert.equal(alice.player.trees.specialized, 1); assert.equal(alice.player.progress.specialized!.selectedSubtree, null);
         await db.execute('UPDATE room_members SET permission_overrides = ? WHERE room_id = ? AND user_id = ?', [JSON.stringify({ manageTalentTrees: false }), roomId, 'dm']);
         assert.equal((await read('dm')).canManage, false); await assert.rejects(run({ op: 'balance', targetUserId: 'alice', points: 1 }, 'dm'), { status: 403 });
-        const legacy = newTalentTree('legacy', 'classic'); legacy.name = 'Legacy'; legacy.currency = 'both';
+        const legacy = newTalentTree('legacy'); legacy.name = 'Legacy'; legacy.currency = 'both';
         legacy.nodes = [{ ...node('old-rank'), levels: [{ id: 'old-rank-1', conditions: emptyConditions() }, { id: 'old-rank-2', conditions: emptyConditions() }] }];
         await run({ op: 'save', tree: legacy }); await run({ op: 'balance', targetUserId: 'bob', points: 0 });
         const legacyPlayer = (await read('bob')).player; legacyPlayer.progress.legacy = { selectedSubtree: null, levels: { 'old-rank': ['global', 'tree'] } };
@@ -81,9 +81,9 @@ test('Talent MySQL: schema, rights, wallets, revisions, privacy, refunds and con
         const stored = (await db.query<import('mysql2/promise').RowDataPacket[]>('SELECT data FROM room_talent_players WHERE room_id = ? AND user_id = ?', [roomId, 'bob']))[0]!.data;
         assert.deepEqual((typeof stored === 'string' ? JSON.parse(stored) : stored).progress.legacy.levels['old-rank'], [{ tree: 0, global: 1 }]);
 
-        const advanced = newTalentTree('advanced', 'classic'); advanced.name = 'Advanced'; advanced.accessMode = 'restricted'; advanced.nodes = [node('advanced-root')];
+        const advanced = newTalentTree('advanced'); advanced.name = 'Advanced'; advanced.accessMode = 'restricted'; advanced.nodes = [node('advanced-root')];
         await run({ op: 'save', tree: advanced }); assert.equal((await read('alice')).trees.some(tree => tree.id === advanced.id), false);
-        const gateway = newTalentTree('gateway', 'classic'); gateway.name = 'Gateway'; gateway.currency = 'both';
+        const gateway = newTalentTree('gateway'); gateway.name = 'Gateway'; gateway.currency = 'both';
         gateway.nodes = [{ ...node('gate'), cost: 3, category: 'active', linkedTreeId: advanced.id, levels: [{ id: 'gate-1', conditions: emptyConditions() }, { id: 'gate-2', conditions: emptyConditions(), cost: 0 }] }];
         await run({ op: 'save', tree: gateway }); advanced.parentTreeId = gateway.id; await run({ op: 'save', tree: advanced });
         await assert.rejects(run({ op: 'save', tree: { ...gateway, parentTreeId: advanced.id } }), { status: 400 });
@@ -120,7 +120,7 @@ test('Talent MySQL: schema, rights, wallets, revisions, privacy, refunds and con
         await run({ op: 'balance', treeId: gateway.id, targetUserId: 'bob', points: 2 });
         await assert.rejects(run({ op: 'allocate', treeId: gateway.id, nodeId: 'gate' }, 'bob'), { status: 400 }); assert.equal((await read('bob')).player.trees.gateway, 2);
         await run({ op: 'balance', treeId: gateway.id, targetUserId: 'bob', points: 9 }); await run({ op: 'allocate', treeId: gateway.id, nodeId: 'gate' }, 'bob');
-        const retro = newTalentTree('retro', 'classic'); retro.name = 'Retroactive'; retro.accessMode = 'restricted'; retro.nodes = [node('retro-root')];
+        const retro = newTalentTree('retro'); retro.name = 'Retroactive'; retro.accessMode = 'restricted'; retro.nodes = [node('retro-root')];
         await run({ op: 'save', tree: retro }); gateway.nodes[0]!.linkedTreeId = retro.id; await run({ op: 'save', tree: gateway }); assert.ok((await read('bob')).accessibleTreeIds!.includes(retro.id));
         gateway.nodes[0]!.linkedTreeId = null; await run({ op: 'save', tree: gateway }); assert.equal((await read('bob')).accessibleTreeIds!.includes(retro.id), false);
         const deletion = await run({ op: 'delete', treeId: gateway.id }); assert.equal(deletion.resetRequired![0]!.tree, 9);
@@ -129,9 +129,9 @@ test('Talent MySQL: schema, rights, wallets, revisions, privacy, refunds and con
         assert.equal((await read()).trees.find(tree => tree.id === retro.id)!.nodes[0]!.linkedTreeId, null);
         assert.equal((await read()).members!.find(member => member.userId === 'bob')!.player.unlockedTreeIds!.includes(advanced.id), false);
 
-        const autoTarget = newTalentTree('auto-target', 'classic'); autoTarget.name = 'Automatic target'; autoTarget.accessMode = 'restricted';
+        const autoTarget = newTalentTree('auto-target'); autoTarget.name = 'Automatic target'; autoTarget.accessMode = 'restricted';
         autoTarget.nodes = [{ ...node('free-target-root'), autoUnlock: true }, node('paid-target')]; await run({ op: 'save', tree: autoTarget });
-        const automatic = newTalentTree('automatic', 'classic'); automatic.name = 'Automatic ranks';
+        const automatic = newTalentTree('automatic'); automatic.name = 'Automatic ranks';
         automatic.nodes = [
             { ...node('starter'), autoUnlock: true, cost: 3, levels: [{ id: 'starter-1', conditions: emptyConditions() }, { id: 'starter-2', conditions: emptyConditions() }] },
             { ...node('parent'), levels: [{ id: 'parent-1', conditions: emptyConditions() }, { id: 'parent-2', conditions: emptyConditions() }] },
@@ -165,8 +165,8 @@ test('Talent MySQL: schema, rights, wallets, revisions, privacy, refunds and con
         automatic.nodes[0]!.autoUnlock = true; await run({ op: 'save', tree: automatic }); assert.equal((await read('alice')).states.automatic!.starter!.level, 1);
         assert.equal((await run({ op: 'delete', treeId: automatic.id })).resetRequired, undefined);
 
-        const archiveTree = newTalentTree('archived-tree', 'classic'); archiveTree.name = 'Archive me'; archiveTree.nodes = [node('archive-node')];
-        const archiveChild = newTalentTree('archive-child', 'classic'); archiveChild.name = 'Child'; archiveChild.parentTreeId = archiveTree.id;
+        const archiveTree = newTalentTree('archived-tree'); archiveTree.name = 'Archive me'; archiveTree.nodes = [node('archive-node')];
+        const archiveChild = newTalentTree('archive-child'); archiveChild.name = 'Child'; archiveChild.parentTreeId = archiveTree.id;
         await run({ op: 'save', tree: archiveTree }); await run({ op: 'save', tree: archiveChild }); await run({ op: 'balance', treeId: archiveTree.id, targetUserId: 'alice', points: 2 }); await run({ op: 'allocate', treeId: archiveTree.id, nodeId: 'archive-node' }, 'alice');
         const beforeArchive = await read('alice'), archiveProgress = structuredClone(beforeArchive.player.progress[archiveTree.id]);
         await assert.rejects(run({ op: 'archive', treeId: archiveTree.id, archived: true }, 'alice'), { status: 403 });

@@ -10,7 +10,7 @@
     z-index: 0;
     overflow: visible;
   }
-  &__decoration-background > * {
+  &__decoration-background > g > * {
     fill: rgba(var(--shape-rgb),.08);
     stroke: rgba(var(--shape-rgb),.65);
     stroke-width: 1.5;
@@ -41,9 +41,22 @@
     max-width: 58%;
     max-height: 58%;
   }
+  &--circle .talent-decorations__decoration-text > span,
   &--ellipse .talent-decorations__decoration-text > span {
     max-width: 70%;
     max-height: 70%;
+  }
+  &--hexagon .talent-decorations__decoration-text > span,
+  &--octagon .talent-decorations__decoration-text > span {
+    max-width: 70%;
+    max-height: 70%;
+  }
+  &--triangle .talent-decorations__decoration-text {
+    padding-top: 35%;
+  }
+  &--triangle .talent-decorations__decoration-text > span {
+    max-width: 48%;
+    max-height: 40%;
   }
   &--editable .talent-decorations__decoration-background {
     pointer-events: auto;

@@ -1,7 +1,6 @@
 export type TalentCurrency = 'global' | 'tree';
 export type TalentColor = 'primary' | 'blue' | 'green' | 'red' | 'purple' | 'neutral' | 'orange' | 'amber' | 'yellow' | 'lime' | 'teal' | 'cyan' | 'indigo' | 'pink' | 'rose' | 'brown';
 export const TALENT_COLORS: readonly TalentColor[] = ['primary', 'red', 'rose', 'pink', 'orange', 'amber', 'yellow', 'lime', 'green', 'teal', 'cyan', 'blue', 'indigo', 'purple', 'brown', 'neutral'];
-export type TalentLayout = 'classic' | 'centered' | 'free';
 export interface TalentIcon {
     icon: string | null;
     imageId: string | null;
@@ -69,9 +68,13 @@ export interface TalentEdge {
     style?: TalentConnectionStyle;
     arrow?: TalentArrowStyle;
 }
+export const TALENT_SHAPES = ['rectangle', 'rounded', 'ellipse', 'diamond', 'circle', 'triangle', 'hexagon', 'octagon'] as const;
 export interface TalentDecoration {
+    rotation?: number;
+    flipX?: boolean;
+    flipY?: boolean;
     id: string;
-    shape: 'rectangle' | 'rounded' | 'ellipse' | 'diamond';
+    shape: typeof TALENT_SHAPES[number];
     text: string;
     color: TalentColor;
     fontSize: number;
@@ -88,7 +91,7 @@ export interface TalentTree extends TalentIcon {
     id: string;
     name: string;
     description: string;
-    layout: TalentLayout;
+    layout: 'free';
     currency: TalentCurrency | 'both';
     archived?: boolean;
     parentTreeId?: string | null;
@@ -107,8 +110,7 @@ export interface TalentTree extends TalentIcon {
         selectSubtree: boolean;
         allowSpecializationRespec: boolean;
         refundSpecialization: boolean;
-        separators: boolean;
-        startingNodes: number;
+
     };
 }
 export interface TalentRankPayment {
@@ -238,6 +240,6 @@ export interface TalentResult {
 export const emptyTalentPlayer = (): TalentPlayer => ({ global: 0, trees: {}, progress: {}, grantedTreeIds: [], unlockedTreeIds: [] });
 export const emptyTalentProgress = (): TalentProgress => ({ selectedSubtree: null, levels: {} });
 export const emptyConditions = (): TalentConditions => ({ mode: 'all', items: [] });
-export function newTalentTree(id: string, layout: TalentLayout): TalentTree {
-    return { id, name: '', description: '', layout, parentTreeId: null, accessMode: 'available', currency: 'tree', icon: 'mdi-file-tree', imageId: null, nodes: [], edges: [], subtrees: [], decorations: [], options: { connectionStyle: 'rounded', connectionArrow: 'triangle', iconsOnly: true, levelPosition: 'bottom-right', allowRevert: true, allowRespec: true, selectSubtree: false, allowSpecializationRespec: true, refundSpecialization: true, separators: true, startingNodes: 0 } };
+export function newTalentTree(id: string): TalentTree {
+    return { id, name: '', description: '', layout: 'free', parentTreeId: null, accessMode: 'available', currency: 'tree', icon: 'mdi-file-tree', imageId: null, nodes: [], edges: [], subtrees: [], decorations: [], options: { connectionStyle: 'rounded', connectionArrow: 'triangle', iconsOnly: true, levelPosition: 'bottom-right', allowRevert: true, allowRespec: true, selectSubtree: false, allowSpecializationRespec: true, refundSpecialization: true } };
 }

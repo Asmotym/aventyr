@@ -94,7 +94,7 @@ for (const zoomOut of [0, 3]) {
     await expect(guides).toHaveCount(0); await page.mouse.up();
     await dragNearCenter(4, 4); await expect(guides.locator('line')).toHaveCount(2); await page.mouse.up();
     await expect(guides).toHaveCount(0);
-    await editor.getByRole('button', { name: 'Save', exact: true }).click();
+    await editor.getByRole('button', { name: 'Save and close', exact: true }).click();
     const saved = writes.findLast(w => w.action === 'talents' && w.payload.op === 'save').payload.tree;
     expect(saved.nodes.find((node: any) => node.id === 'strength')).toMatchObject({ x: 108, y: 198, subtreeId: 'path-0' });
   });
@@ -128,7 +128,7 @@ for (const zoomOut of [0, 3]) {
     await dragTo(400, 340, 4, 0); await expect(guides.locator('line[data-axis="vertical"]')).toHaveCount(1); await expect(guides.locator('line[data-axis="horizontal"]')).toHaveCount(0); await page.mouse.up(); center = { x: 400, y: 332 };
     await dragTo(440, 400, 0, -4); await expect(guides.locator('line[data-axis="horizontal"]')).toHaveCount(1); await expect(guides.locator('line[data-axis="vertical"]')).toHaveCount(0); await page.mouse.up(); center = { x: 432, y: 400 };
     await dragTo(500, 500, -5, 5); await expect(guides.locator('line')).toHaveCount(2); await page.mouse.up();
-    await expect(guides).toHaveCount(0); await editor.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(guides).toHaveCount(0); await editor.getByRole('button', { name: 'Save and close', exact: true }).click();
     const saved = writes.findLast(w => w.action === 'talents' && w.payload.op === 'save').payload.tree;
     expect(saved.nodes.find((node: any) => node.id === 'strength')).toMatchObject({ x: 468, y: 468 });
   });
@@ -177,7 +177,7 @@ test('talents appearance connection defaults inherit independently and preserve 
   expect((await second.getAttribute('d'))!.match(/ L /g)).toHaveLength(1);
   await arrows.getByRole('button', { name: 'Hide arrow', exact: true }).click();
   await editor.screenshot({ path: info.outputPath('talents-connection-defaults.png'), animations: 'disabled' });
-  await editor.getByRole('button', { name: 'Save', exact: true }).click(); await expect(editor).toBeHidden();
+  await editor.getByRole('button', { name: 'Save and close', exact: true }).click(); await expect(editor).toBeHidden();
   const saved = writes.findLast(w => w.action === 'talents' && w.payload.op === 'save').payload.tree;
   expect(saved.options).toMatchObject({ connectionStyle: 'straight', connectionArrow: 'triangle' });
   expect(saved.edges[0]).toMatchObject({ style: 'square', arrow: 'none' }); expect(saved.edges[1].style).toBeUndefined(); expect(saved.edges[1].arrow).toBeUndefined();
@@ -197,12 +197,15 @@ test('talents hover prerequisites show missing parent ranks, all/any conditions 
   const viewer = page.getByRole('dialog', { name: 'Talent Trees', exact: true }), tooltip = page.locator('.talent-node-tooltip:visible');
   async function hover(name: string) { await page.mouse.move(0, 0); await expect(tooltip).toHaveCount(0); await viewer.getByRole('button', { name, exact: true }).hover(); await expect(tooltip).toHaveCount(1); }
   await hover('Last Stand: 0/3');
+  await expect(viewer.getByRole('button', { name: 'Shield Wall: 0/3', exact: true })).toHaveClass(/talent-canvas__node--requirement/);
   await expect(tooltip.getByText('Needed to unlock', { exact: true })).toBeVisible();
   await expect(tooltip.getByText('Shield Wall · Rank', { exact: true })).toBeVisible(); await expect(tooltip.getByText('0/1', { exact: true })).toBeVisible();
   await expect(tooltip.getByText('4/8', { exact: true })).toBeVisible(); await expect(tooltip.getByText('4/6', { exact: true })).toBeVisible();
   await expect(tooltip.getByText('Node conditions', { exact: true })).toHaveCount(0);
   await expect(tooltip.getByText('Fury · Rank', { exact: true })).toHaveCount(0);
   await viewer.screenshot({ path: info.outputPath('talents-prerequisite-hover.png'), animations: 'disabled' });
+  await page.mouse.move(0, 0);
+  await expect(viewer.locator('.talent-canvas__node--requirement')).toHaveCount(0);
   await hover('Fury: 0/3'); await expect(tooltip.getByText('Meet any one', { exact: true })).toBeVisible();
   await expect(tooltip.getByText('0/2', { exact: true })).toBeVisible();
   await viewer.getByRole('button', { name: 'Shield Wall: 0/3', exact: true }).click();
@@ -235,7 +238,7 @@ test('talents condition and visibility node selectors group nodes by subtree and
     if (index === 0) await page.screenshot({ path: info.outputPath('talents-grouped-node-select.png'), animations: 'disabled' });
     await menu.getByRole('option', { name: selection, exact: true }).click();
   }
-  await sidebar.getByRole('button', { name: 'Apply to tree', exact: true }).click(); await expect(sidebar).toBeHidden(); await editor.getByRole('button', { name: 'Save', exact: true }).click();
+  await sidebar.getByRole('button', { name: 'Apply to tree', exact: true }).click(); await expect(sidebar).toBeHidden(); await editor.getByRole('button', { name: 'Save and close', exact: true }).click();
   const saved = writes.findLast(w => w.action === 'talents' && w.payload.op === 'save').payload.tree.nodes.find((node: any) => node.id === 'strength');
   expect(saved.conditions.items).toEqual([{ type: 'node', nodeId: 'talent-7', amount: 1 }]); expect(saved.hide.items).toEqual([{ type: 'node', nodeId: 'talent-1', amount: 1 }]);
 });
@@ -249,6 +252,26 @@ test('talents decorative shapes support text, movement, resizing, deletion and r
   await editor.locator(".talent-canvas__toolbar").getByRole('button', { name: 'Add shape', exact: true }).click();
   await expect(editor.getByRole('tab', { name: 'Shapes', exact: true })).toHaveAttribute('aria-selected', 'true');
   const fields = editor.locator('.talent-shape-fields');
+  for (const name of ['Circle', 'Triangle', 'Hexagon', 'Octagon']) {
+    await fields.getByRole('group', { name: 'Shape', exact: true }).getByRole('button', { name, exact: true }).click();
+    await expect(editor.locator('.talent-decorations')).toHaveClass(new RegExp('talent-decorations--' + name.toLowerCase()));
+    if (name === 'Circle') {
+      const circle = (await editor.locator('.talent-decorations').boundingBox())!;
+      expect(circle.width).toBeCloseTo(circle.height, 0);
+    }
+  }
+  await fields.getByRole('button', { name: 'Flip horizontally', exact: true }).click();
+  await fields.getByRole('button', { name: 'Flip vertically', exact: true }).click();
+  await fields.getByRole('button', { name: 'Rotate clockwise', exact: true }).click();
+  await expect(fields.getByLabel('Rotation (°)', { exact: true })).toHaveValue('90');
+  await fields.getByRole('button', { name: 'Reset transform', exact: true }).click();
+  await expect(fields.getByRole('button', { name: 'Flip horizontally', exact: true })).toHaveAttribute('aria-pressed', 'false');
+  await fields.getByRole('button', { name: 'Rotate counterclockwise', exact: true }).click();
+  await expect(fields.getByLabel('Rotation (°)', { exact: true })).toHaveValue('270');
+  await fields.getByLabel('Rotation (°)', { exact: true }).fill('45');
+  await fields.getByRole('button', { name: 'Flip vertically', exact: true }).click();
+  await expect(editor.locator('.talent-decorations svg g')).toHaveAttribute('transform', 'translate(50 50) rotate(45) scale(1 -1) translate(-50 -50)');
+  await fields.getByLabel('Height', { exact: true }).fill('120');
   await fields.getByLabel('Shape text', { exact: true }).fill('Warrior path\nStart here');
   await fields.getByRole('group', { name: 'Shape', exact: true }).getByRole('button', { name: 'Ellipse', exact: true }).click();
   await fields.getByRole('group', { name: 'Color', exact: true }).getByRole('button', { name: 'Blue', exact: true }).click();
@@ -267,13 +290,14 @@ test('talents decorative shapes support text, movement, resizing, deletion and r
   await shape.getByRole('button', { name: 'Edit shape', exact: true }).click(); await expect(fields.getByLabel('Shape text', { exact: true })).toHaveValue('Warrior path\nStart here');
   await editor.screenshot({ path: info.outputPath('talents-decorative-shapes-editor.png'), animations: 'disabled' });
   await editor.getByRole('dialog', { name: 'Edit shape', exact: true }).getByRole('button', { name: 'Apply to tree', exact: true }).click();
-  await editor.getByRole('button', { name: 'Save', exact: true }).click(); await expect(editor).toBeHidden();
+  await editor.getByRole('button', { name: 'Save and close', exact: true }).click(); await expect(editor).toBeHidden();
   const saved = writes.findLast(w => w.action === 'talents' && w.payload.op === 'save').payload.tree;
-  expect(saved.decorations).toHaveLength(1); expect(saved.decorations[0]).toMatchObject({ shape: 'ellipse', text: 'Warrior path\nStart here', color: 'blue', fontSize: 20, width: 320, height: 160 });
+  expect(saved.decorations).toHaveLength(1); expect(saved.decorations[0]).toMatchObject({ shape: 'ellipse', text: 'Warrior path\nStart here', color: 'blue', fontSize: 20, width: 320, height: 160, rotation: 45, flipX: false, flipY: true });
   expect(saved.edges).toEqual([]); expect(saved.nodes.map((node: any) => [node.id, node.x, node.y])).toEqual([['strength', 100, 100], ['wisdom', 400, 100], ['endurance', 250, 320]]);
   await page.getByRole('dialog', { name: 'Settings', exact: true }).getByRole('button', { name: 'Close', exact: true }).click(); await page.getByRole('button', { name: 'Talent Trees', exact: true }).click();
   const viewer = page.getByRole('dialog', { name: 'Talent Trees', exact: true });
   await expect(viewer.locator(".talent-decorations .talent-decorations__decoration-text")).toHaveText('Warrior path\nStart here'); await expect(viewer.getByRole('button', { name: 'Move shape', exact: true })).toHaveCount(0);
+  await expect(viewer.locator('.talent-decorations svg g')).toHaveAttribute('transform', 'translate(50 50) rotate(45) scale(1 -1) translate(-50 -50)');
   await viewer.getByRole('button', { name: 'Strength: 0/2', exact: true }).click(); await expect(viewer.getByRole('button', { name: 'Strength: 1/2', exact: true })).toBeVisible();
   await page.mouse.move(0, 0); await viewer.screenshot({ path: info.outputPath('talents-decorative-shapes-viewer.png'), animations: 'disabled' });
 });
@@ -293,7 +317,7 @@ test('talents decorative shapes can move outside subtrees and support all shape 
   await editor.getByRole('dialog', { name: 'Edit shape', exact: true }).getByRole('button', { name: 'Apply to tree', exact: true }).click();
   await editor.getByRole('button', { name: 'Fit view', exact: true }).click();
   await expect(editor.locator(".talent-decorations .talent-decorations__decoration-text")).toBeVisible();
-  await editor.getByRole('button', { name: 'Save', exact: true }).click();
+  await editor.getByRole('button', { name: 'Save and close', exact: true }).click();
   const saved = writes.findLast(w => w.action === 'talents' && w.payload.op === 'save').payload.tree;
   expect(saved.decorations[0].x).toBeLessThan(0); expect(saved.subtrees.map((subtree: any) => [subtree.x, subtree.y, subtree.width, subtree.height])).toEqual([[0, 0, 280, 460], [320, 0, 280, 460]]);
   expect(saved.nodes[0]).toMatchObject({ x: 105, y: 70, subtreeId: 'path-0' });

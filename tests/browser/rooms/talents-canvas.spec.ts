@@ -37,7 +37,7 @@ test('talents canvas connectors create directed links, reject invalid links and 
   await editor.screenshot({ path: info.outputPath('talents-connectors.png'), animations: 'disabled' });
   await editor.getByRole('button', { name: 'Remove connection', exact: true }).click();
   await expect(line).toHaveCount(0);
-  await editor.getByRole('button', { name: 'Save', exact: true }).click();
+  await editor.getByRole('button', { name: 'Save and close', exact: true }).click();
   const tree = writes.findLast(w => w.action === 'talents' && w.payload.op === 'save').payload.tree;
   expect(tree.edges).toEqual([{ parent: 'wisdom', child: 'endurance', parentSide: 'bottom', childSide: 'top' }]);
   expect(tree.nodes[0]).toMatchObject({ x: 100, y: 100 });
@@ -65,7 +65,7 @@ test('talents connectors cancel on empty drops and support keyboard linking with
   await expect(sidebar.getByLabel('Name', { exact: true })).toHaveValue('Stamina');
   await sidebar.getByRole('button', { name: 'Apply to tree', exact: true }).click();
   await expect(sidebar).toBeHidden();
-  await editor.getByRole('button', { name: 'Save', exact: true }).click();
+  await editor.getByRole('button', { name: 'Save and close', exact: true }).click();
   const tree = writes.findLast(w => w.action === 'talents' && w.payload.op === 'save').payload.tree;
   expect(tree.edges).toEqual([{ parent: 'strength', child: 'endurance', parentSide: 'right', childSide: 'top' }]); expect(tree.nodes.find((node: any) => node.id === 'endurance').name).toBe('Stamina');
 });
@@ -139,7 +139,7 @@ test('talents selected connections change styles immediately and preserve them t
   await sidebar.getByLabel('Name', { exact: true }).fill('Stamina');
   await sidebar.getByRole('button', { name: 'Apply to tree', exact: true }).click(); await expect(sidebar).toBeHidden();
   await expect(line).toHaveAttribute('d', square);
-  await editor.getByRole('button', { name: 'Save', exact: true }).click();
+  await editor.getByRole('button', { name: 'Save and close', exact: true }).click();
   const tree = writes.findLast(w => w.action === 'talents' && w.payload.op === 'save').payload.tree;
   expect(tree.edges).toEqual([{ parent: 'strength', child: 'endurance', parentSide: 'bottom', childSide: 'top', style: 'square', arrow: 'none' }]);
 });
@@ -170,7 +170,7 @@ for (const theme of ['dark', 'light']) {
     });
     expect(beforeConditions).toBe(true);
     await sidebar.getByRole('button', { name: 'Apply to tree', exact: true }).click(); await expect(sidebar).toBeHidden();
-    await editor.getByRole('button', { name: 'Save', exact: true }).click(); await expect(editor).toBeHidden();
+    await editor.getByRole('button', { name: 'Save and close', exact: true }).click(); await expect(editor).toBeHidden();
     const saved = writes.findLast(w => w.action === 'talents' && w.payload.op === 'save').payload.tree;
     expect(saved.nodes[0].levels).toEqual(expect.arrayContaining([
       expect.objectContaining({ name: 'Novice', description: 'Gain one strength.\nTrain every day.' }),

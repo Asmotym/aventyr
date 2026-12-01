@@ -1,9 +1,15 @@
 <template>
   <div v-for="shape in decorations" :key="shape.id" class="talent-decorations" :class="['talent-decorations--' + shape.shape, { 'talent-decorations--editable': editable, 'talent-decorations--resizing': resizing === shape.id }]" :data-decoration-id="shape.id" :style="{ '--talent-decorations-left': shape.x + offset.x + 'px', '--talent-decorations-top': shape.y + offset.y + 'px', '--talent-decorations-width': shape.width + 'px', '--talent-decorations-height': shape.height + 'px', '--shape-rgb': colors[shape.color], '--talent-decorations-font-size': shape.fontSize + 'px' }">
     <svg class="talent-decorations__decoration-background" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-      <ellipse v-if="shape.shape === 'ellipse'" cx="50" cy="50" rx="49" ry="49" />
+      <g :transform="`translate(50 50) rotate(${shape.rotation ?? 0}) scale(${shape.flipX ? -1 : 1} ${shape.flipY ? -1 : 1}) translate(-50 -50)`">
+      <circle v-if="shape.shape === 'circle'" cx="50" cy="50" r="49" />
+      <polygon v-else-if="shape.shape === 'triangle'" points="50,1 99,99 1,99" />
+      <polygon v-else-if="shape.shape === 'hexagon'" points="25,1 75,1 99,50 75,99 25,99 1,50" />
+      <polygon v-else-if="shape.shape === 'octagon'" points="30,1 70,1 99,30 99,70 70,99 30,99 1,70 1,30" />
+      <ellipse v-else-if="shape.shape === 'ellipse'" cx="50" cy="50" rx="49" ry="49" />
       <polygon v-else-if="shape.shape === 'diamond'" points="50,1 99,50 50,99 1,50" />
       <rect v-else x="1" y="1" width="98" height="98" :rx="shape.shape === 'rounded' ? 10 : 0" />
+      </g>
     </svg>
     <div class="talent-decorations__decoration-text" :style="{ '--talent-decorations-decoration-text-font-weight': shape.bold ? '700' : '400', '--talent-decorations-decoration-text-font-style': shape.italic ? 'italic' : 'normal', '--talent-decorations-decoration-text-text-decoration': [shape.underline ? 'underline' : '', shape.strikethrough ? 'line-through' : ''].filter(Boolean).join(' ') || 'none' }"><span>{{ shape.text }}</span></div>
     <div v-if="editable" class="talent-decorations__decoration-actions">
@@ -49,11 +55,16 @@ function moveWithKeys(event: KeyboardEvent, shape: TalentDecoration) {
   emit('gesture-end');
 }
 function resizeBounds(shape: TalentDecoration, edge: ResizeEdge, dx: number, dy: number) {
+  if (shape.shape === 'circle') {
+    const delta = edge.includes('e') ? dx : edge.includes('w') ? -dx : edge.includes('s') ? dy : -dy;
+    const size = Math.max(24, Math.min(5000, shape.width + delta));
+    return { x: edge.includes('w') ? shape.x + shape.width - size : shape.x, y: edge.includes('n') ? shape.y + shape.height - size : shape.y, width: size, height: size };
+  }
   let left = shape.x, top = shape.y, right = shape.x + shape.width, bottom = shape.y + shape.height;
-  if (edge.includes('e')) right = Math.min(left + 5000, Math.max(left + 80, right + dx));
-  if (edge.includes('s')) bottom = Math.min(top + 5000, Math.max(top + 48, bottom + dy));
-  if (edge.includes('w')) left = Math.max(right - 5000, Math.min(right - 80, left + dx));
-  if (edge.includes('n')) top = Math.max(bottom - 5000, Math.min(bottom - 48, top + dy));
+  if (edge.includes('e')) right = Math.min(left + 5000, Math.max(left + 24, right + dx));
+  if (edge.includes('s')) bottom = Math.min(top + 5000, Math.max(top + 24, bottom + dy));
+  if (edge.includes('w')) left = Math.max(right - 5000, Math.min(right - 24, left + dx));
+  if (edge.includes('n')) top = Math.max(bottom - 5000, Math.min(bottom - 24, top + dy));
   return { x: left, y: top, width: right - left, height: bottom - top };
 }
 function emitBounds(id: string, bounds: { x: number; y: number; width: number; height: number }) { emit('move', id, bounds.x, bounds.y); emit('resize', id, bounds.width, bounds.height); }
