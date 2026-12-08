@@ -250,9 +250,16 @@ test('talents decorative shapes support text, movement, resizing, deletion and r
   await page.getByRole('button', { name: 'Edit tree', exact: true }).click();
   const editor = page.getByRole('dialog', { name: 'Talent Tree Editor', exact: true });
   await editor.locator(".talent-canvas__toolbar").getByRole('button', { name: 'Add shape', exact: true }).click();
-  await expect(editor.getByRole('tab', { name: 'Shapes', exact: true })).toHaveAttribute('aria-selected', 'true');
+  await expect(editor.getByRole('tab', { name: 'Layers', exact: true })).toHaveAttribute('aria-selected', 'true');
   const fields = editor.locator('.talent-shape-fields');
-  for (const name of ['Circle', 'Triangle', 'Hexagon', 'Octagon']) {
+  await expect(fields.getByLabel('Shape text', { exact: true })).toHaveValue('');
+  const shapePanel = fields.getByRole('button', { name: 'Shape', exact: true });
+  const appearancePanel = fields.getByRole('button', { name: 'Appearance', exact: true });
+  await expect(shapePanel).toHaveAttribute('aria-expanded', 'true');
+  await expect(appearancePanel).toHaveAttribute('aria-expanded', 'false');
+  const identity = fields.getByRole('group', { name: 'Text formatting', exact: true });
+  expect((await identity.boundingBox())!.y).toBeLessThan((await shapePanel.boundingBox())!.y);
+  for (const name of ['Circle', 'Triangle', 'Hexagon', 'Octagon', 'Pentagon', 'Star']) {
     await fields.getByRole('group', { name: 'Shape', exact: true }).getByRole('button', { name, exact: true }).click();
     await expect(editor.locator('.talent-decorations')).toHaveClass(new RegExp('talent-decorations--' + name.toLowerCase()));
     if (name === 'Circle') {
@@ -263,20 +270,38 @@ test('talents decorative shapes support text, movement, resizing, deletion and r
   await fields.getByRole('button', { name: 'Flip horizontally', exact: true }).click();
   await fields.getByRole('button', { name: 'Flip vertically', exact: true }).click();
   await fields.getByRole('button', { name: 'Rotate clockwise', exact: true }).click();
-  await expect(fields.getByLabel('Rotation (°)', { exact: true })).toHaveValue('90');
+  const rotation = fields.getByRole('slider', { name: 'Rotation (°)', exact: true });
+  await expect(rotation).toHaveAttribute('aria-valuenow', '90');
   await fields.getByRole('button', { name: 'Reset transform', exact: true }).click();
   await expect(fields.getByRole('button', { name: 'Flip horizontally', exact: true })).toHaveAttribute('aria-pressed', 'false');
   await fields.getByRole('button', { name: 'Rotate counterclockwise', exact: true }).click();
-  await expect(fields.getByLabel('Rotation (°)', { exact: true })).toHaveValue('270');
-  await fields.getByLabel('Rotation (°)', { exact: true }).fill('45');
+  await expect(rotation).toHaveAttribute('aria-valuenow', '270');
+  await rotation.press('Home');
+  await rotation.press('ArrowRight');
+  await expect(rotation).toHaveAttribute('aria-valuenow', '1');
+  for (let angle = 1; angle < 45; angle++) await rotation.press('ArrowRight');
   await fields.getByRole('button', { name: 'Flip vertically', exact: true }).click();
-  await expect(editor.locator('.talent-decorations svg g')).toHaveAttribute('transform', 'translate(50 50) rotate(45) scale(1 -1) translate(-50 -50)');
   await fields.getByLabel('Height', { exact: true }).fill('120');
+  const outline = editor.locator('.talent-decorations svg g');
+  await expect.poll(() => outline.evaluate(group => {
+    const { a, b, c, d } = (group as SVGGElement).getScreenCTM()!;
+    return { angle: Math.round(Math.atan2(b, a) * 180 / Math.PI), axisRatio: Math.hypot(a, b) / Math.hypot(c, d), flipped: a * d - b * c < 0 };
+  })).toEqual({ angle: 45, axisRatio: expect.closeTo(2), flipped: true });
+  for (let angle = 45; angle < 90; angle++) await rotation.press('ArrowRight');
+  await expect.poll(() => outline.evaluate(group => {
+    const { a, b, c, d } = (group as SVGGElement).getScreenCTM()!;
+    return { angle: Math.round(Math.atan2(b, a) * 180 / Math.PI), axisRatio: Math.hypot(a, b) / Math.hypot(c, d) };
+  })).toEqual({ angle: 90, axisRatio: expect.closeTo(2) });
+  for (let angle = 90; angle > 45; angle--) await rotation.press('ArrowLeft');
   await fields.getByLabel('Shape text', { exact: true }).fill('Warrior path\nStart here');
   await fields.getByRole('group', { name: 'Shape', exact: true }).getByRole('button', { name: 'Ellipse', exact: true }).click();
+  await appearancePanel.click();
   await fields.getByRole('group', { name: 'Color', exact: true }).getByRole('button', { name: 'Blue', exact: true }).click();
   const size = fields.getByRole('slider', { name: 'Text size', exact: true }); await size.focus(); await page.keyboard.press('Home'); for (let i = 0; i < 10; i++) await page.keyboard.press('ArrowRight');
   const shape = editor.locator(".talent-decorations"); await expect(shape).toHaveClass(/talent-decorations--ellipse/);
+  const actions = shape.locator('.talent-decorations__decoration-actions');
+  await shape.getByRole('button', { name: 'Move shape', exact: true }).focus();
+  await expect(actions).toHaveCSS('opacity', '1');
   const before = (await shape.boundingBox())!, handle = (await shape.getByRole('button', { name: 'Move shape', exact: true }).boundingBox())!;
   await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2); await page.mouse.down(); await page.mouse.move(handle.x + handle.width / 2 + 140, handle.y + handle.height / 2 - 80, { steps: 8 }); await page.mouse.up();
   const moved = (await shape.boundingBox())!; expect(moved.x - before.x).toBeCloseTo(140, 0); expect(moved.y - before.y).toBeCloseTo(-80, 0);
@@ -287,6 +312,10 @@ test('talents decorative shapes support text, movement, resizing, deletion and r
   await editor.locator(".talent-canvas__toolbar").getByRole('button', { name: 'Add shape', exact: true }).click();
   await fields.getByLabel('Shape text', { exact: true }).fill('Temporary'); await editor.getByRole('dialog', { name: 'Edit shape', exact: true }).getByRole('button', { name: 'Delete shape', exact: true }).click();
   await expect(editor.locator(".talent-decorations")).toHaveCount(1);
+  await page.mouse.move(0, 0);
+  await expect(actions).toHaveCSS('opacity', '0');
+  await shape.locator('.talent-decorations__decoration-resize-handle--resize-se').hover();
+  await expect(actions).toHaveCSS('opacity', '1');
   await shape.getByRole('button', { name: 'Edit shape', exact: true }).click(); await expect(fields.getByLabel('Shape text', { exact: true })).toHaveValue('Warrior path\nStart here');
   await editor.screenshot({ path: info.outputPath('talents-decorative-shapes-editor.png'), animations: 'disabled' });
   await editor.getByRole('dialog', { name: 'Edit shape', exact: true }).getByRole('button', { name: 'Apply to tree', exact: true }).click();
@@ -297,7 +326,10 @@ test('talents decorative shapes support text, movement, resizing, deletion and r
   await page.getByRole('dialog', { name: 'Settings', exact: true }).getByRole('button', { name: 'Close', exact: true }).click(); await page.getByRole('button', { name: 'Talent Trees', exact: true }).click();
   const viewer = page.getByRole('dialog', { name: 'Talent Trees', exact: true });
   await expect(viewer.locator(".talent-decorations .talent-decorations__decoration-text")).toHaveText('Warrior path\nStart here'); await expect(viewer.getByRole('button', { name: 'Move shape', exact: true })).toHaveCount(0);
-  await expect(viewer.locator('.talent-decorations svg g')).toHaveAttribute('transform', 'translate(50 50) rotate(45) scale(1 -1) translate(-50 -50)');
+  await expect.poll(() => viewer.locator('.talent-decorations svg g').evaluate(group => {
+    const { a, b } = (group as SVGGElement).getScreenCTM()!;
+    return Math.round(Math.atan2(b, a) * 180 / Math.PI);
+  })).toBe(45);
   await viewer.getByRole('button', { name: 'Strength: 0/2', exact: true }).click(); await expect(viewer.getByRole('button', { name: 'Strength: 1/2', exact: true })).toBeVisible();
   await page.mouse.move(0, 0); await viewer.screenshot({ path: info.outputPath('talents-decorative-shapes-viewer.png'), animations: 'disabled' });
 });
@@ -321,4 +353,52 @@ test('talents decorative shapes can move outside subtrees and support all shape 
   const saved = writes.findLast(w => w.action === 'talents' && w.payload.op === 'save').payload.tree;
   expect(saved.decorations[0].x).toBeLessThan(0); expect(saved.subtrees.map((subtree: any) => [subtree.x, subtree.y, subtree.width, subtree.height])).toEqual([[0, 0, 280, 460], [320, 0, 280, 460]]);
   expect(saved.nodes[0]).toMatchObject({ x: 105, y: 70, subtreeId: 'path-0' });
+});
+
+test('talents hexagon center lines preview and persist', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  const writes = await setup(page, 'dark', 'creator', false, { talents: true });
+  await page.getByRole('button', { name: 'Room settings', exact: true }).click();
+  await navigate(page, 'Talent Trees');
+  await page.getByRole('button', { name: 'Edit tree', exact: true }).click();
+  const editor = page.getByRole('dialog', { name: 'Talent Tree Editor', exact: true });
+  await editor.locator('.talent-canvas__toolbar').getByRole('button', { name: 'Add shape', exact: true }).click();
+  const fields = editor.getByRole('dialog', { name: 'Edit shape', exact: true });
+  const shapes = fields.getByRole('group', { name: 'Shape', exact: true });
+  const lines = fields.getByLabel('Draw lines to center', { exact: true });
+  const decoration = editor.locator('.talent-decorations');
+  const spokes = decoration.locator('.talent-decorations__center-lines');
+  await expect(shapes.getByRole('button', { name: 'Free Form', exact: true })).toHaveCount(0);
+  await shapes.getByRole('button', { name: 'Triangle', exact: true }).click();
+  await lines.press('Space');
+  await expect(spokes).toHaveAttribute('d', 'M50,50L50,0 M50,50L100,100 M50,50L0,100');
+  await expect(shapes.getByRole('button', { name: 'Sector hexagon', exact: true })).toHaveCount(0);
+  await shapes.getByRole('button', { name: 'Hexagon', exact: true }).click();
+  await fields.getByRole('button', { name: 'Appearance', exact: true }).click();
+  await fields.getByRole('button', { name: 'Green', exact: true }).click();
+  await expect(decoration).toHaveAttribute('data-decoration-id', /.+/);
+  await expect(spokes).toHaveAttribute('d', 'M50,50L25,0 M50,50L75,0 M50,50L100,50 M50,50L75,100 M50,50L25,100 M50,50L0,50');
+  const bounds = (await decoration.boundingBox())!;
+  const outline = await decoration.locator('polygon').evaluate(element => {
+    const polygon = element as SVGPolygonElement;
+    const transform = polygon.getScreenCTM()!;
+    const vertices = Array.from(polygon.points, point => point.matrixTransform(transform));
+    return { top: Math.min(...vertices.map(point => point.y)), right: Math.max(...vertices.map(point => point.x)) };
+  });
+  expect(outline.top).toBeCloseTo(bounds.y, 1);
+  expect(outline.right).toBeCloseTo(bounds.x + bounds.width, 1);
+  await expect(fields.getByRole('button', { name: 'Green', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await lines.press('Space');
+  await expect(spokes).toHaveCount(0);
+  await lines.press('Space');
+  await fields.getByRole('button', { name: 'Rotate clockwise' }).click();
+  await fields.getByRole('button', { name: 'Apply to tree', exact: true }).click();
+  await editor.getByRole('button', { name: 'Save and close', exact: true }).click();
+  await expect(editor).toBeHidden();
+  const saved = writes.findLast(write => write.action === 'talents' && write.payload.op === 'save');
+  expect(saved.payload.tree.decorations[0]).toMatchObject({ shape: 'hexagon', color: 'green', centerLines: true, rotation: 90 });
+  await page.getByRole('dialog', { name: 'Settings', exact: true }).getByRole('button', { name: 'Close', exact: true }).click();
+  await page.getByRole('button', { name: 'Talent Trees', exact: true }).click();
+  const viewer = page.getByRole('dialog', { name: 'Talent Trees', exact: true });
+  await expect(viewer.locator('.talent-decorations--hexagon g > .talent-decorations__center-lines')).toHaveCount(1);
 });

@@ -15,6 +15,7 @@ export interface FixtureOptions {
   talentProgression?: boolean;
   talentLinkedPaths?: boolean;
   talentTransfer?: boolean;
+  talentLayers?: boolean;
   criticals?: RoomCriticalRule[];
   history?: any[];
   onHistoryRequest?: (body: any) => void;
@@ -71,6 +72,13 @@ export async function setup(page: Page, theme = 'dark', role = 'creator', awards
     talentTree.name = 'Warrior Training'; talentTree.nodes[0]!.linkedTreeId = 'advanced';
     const advanced = talents.trees.find(tree => tree.id === 'advanced')!; advanced.name = 'Advanced Combat'; advanced.accessMode = 'restricted'; advanced.parentTreeId = talentTree.id;
     talentPlayer.trees[advanced.id] = 2; talentPlayer.global = 4;
+  }
+  if (options.talentLayers) {
+    talentTree.decorations = [
+      { id: 'outside', shape: 'rectangle', text: 'Outside', color: 'green', backgroundOpacity: 100, fontSize: 16, x: 220, y: 180, width: 240, height: 120 },
+      { id: 'first', shape: 'rectangle', text: 'First', color: 'blue', backgroundOpacity: 100, fontSize: 16, x: 220, y: 180, width: 240, height: 120 },
+      { id: 'second', shape: 'rectangle', text: 'Second', color: 'red', backgroundOpacity: 100, fontSize: 16, x: 280, y: 200, width: 120, height: 80, rotation: 90 },
+    ];
   }
   if (options.talentTransfer) {
     talentTree.imageId = 'tree-art'; talentTree.nodes[0]!.imageId = 'tree-art'; talentTree.subtrees[0]!.imageId = 'branch-art';

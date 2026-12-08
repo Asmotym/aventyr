@@ -1,0 +1,51 @@
+.talent-decoration-stack {
+  padding-bottom: 12px;
+
+  &__list {
+    margin: 0 12px;
+    list-style: none;
+    padding: 0;
+  }
+  &__item {
+    display: flex;
+    align-items: center;
+    min-height: 38px;
+    border-bottom: 1px solid var(--talent-border);
+  }
+  &__item--nested { margin-inline-start: 14px; }
+  &__item--selected, &__item--drop-inside { background: rgba(var(--v-theme-primary), .12); }
+  &__item--drop-before { box-shadow: inset 0 2px rgb(var(--v-theme-primary)); }
+  &__item--drop-after { box-shadow: inset 0 -2px rgb(var(--v-theme-primary)); }
+  &__grip {
+    flex: none;
+    cursor: grab;
+    color: var(--talent-muted);
+  }
+  &__label, &__name-input {
+    flex: 1;
+    min-width: 0;
+    padding: 6px 3px;
+  }
+  &__label {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    text-align: start;
+  }
+  &__label span {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  &__name-input {
+    border: 1px solid rgb(var(--v-theme-primary));
+    border-radius: 4px;
+  }
+  &__action {
+    flex: none;
+    min-width: 25px;
+    min-height: 30px;
+  }
+  &__action:disabled { opacity: .35; }
+  &__action--remove { color: rgb(var(--v-theme-error)); }
+}

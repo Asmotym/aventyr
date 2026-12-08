@@ -9,7 +9,7 @@
           <v-defaults-provider :defaults="{ VTextField: { variant: 'outlined', density: 'comfortable' }, VTextarea: { variant: 'outlined', density: 'comfortable' }, VSwitch: { inset: true, color: 'primary', density: 'compact' } }">
             <div class="talent-editor__layout">
               <aside class="talent-editor__inspector">
-                <v-tabs v-model="tab" density="comfortable" grow color="primary" class="talent-editor__inspector-tabs"><v-tab v-for="item in inspectorTabs" :key="item" :value="item"><v-icon :icon="inspectorIcons[item]" size="17" class="mr-1" />{{ t('talents.' + item) }}</v-tab></v-tabs>
+                <v-tabs v-model="tab" density="comfortable" grow color="primary" class="talent-editor__inspector-tabs"><v-tab v-for="item in inspectorTabs" :key="item" :value="item"><v-icon :icon="inspectorIcons[item]" size="17" class="mr-1" />{{ t(item === 'shapes' ? 'talents.layers.tab' : 'talents.' + item) }}</v-tab></v-tabs>
                 <div class="talent-editor__inspector-content">
                   <template v-if="tab === 'tree'">
                     <section class="talent-editor__inspector-section"><div class="talent-editor__inspector-heading"><v-icon icon="mdi-text-box-outline" /><h3>{{ t('talents.design.treeIdentity') }}</h3></div><v-text-field v-model="draft.name" :label="t('talents.name')" :maxlength="200" /><v-textarea v-model="draft.description" :label="t('talents.description')" rows="2" auto-grow :maxlength="10000" hide-details /><TalentAppearance :target="draft" :room-id="roomId" :uploading="uploading" class="mt-4" @upload="upload($event, draft)" /></section>
@@ -36,17 +36,28 @@
                     <div class="talent-editor__subtree-list"><button v-for="subtree in draft.subtrees" :key="subtree.id" type="button" class="talent-editor__subtree-list-item" @click="editSubtree(subtree.id)"><v-icon :icon="subtree.icon || 'mdi-layers-outline'" size="20" /><span><strong>{{ subtree.name }}</strong><small>{{ t('talents.design.talentCount', draft.nodes.filter(node => node.subtreeId === subtree.id).length) }}</small></span><v-icon icon="mdi-pencil-outline" size="16" /></button></div>
                   </template>
                   <template v-if="tab === 'shapes'">
-                    <section class="talent-editor__inspector-section">
-                      <div class="talent-editor__inspector-heading"><v-icon icon="mdi-shape-outline" /><h3>{{ t('talents.shapes') }}</h3></div>
-                      <p class="talent-editor__field-hint">{{ t('talents.design.shapesHint') }}</p>
-                      <v-btn color="primary" variant="tonal" prepend-icon="mdi-plus" block class="mt-3" :disabled="(draft.decorations?.length ?? 0) >= 101" @click="addShape()">{{ t('talents.design.addShape') }}</v-btn>
-                    </section>
-                    <div class="talent-editor__subtree-list"><button v-for="shape in draft.decorations ?? []" :key="shape.id" type="button" class="talent-editor__subtree-list-item" :aria-pressed="selectedShapeId === shape.id" @click="editShape(shape.id)"><v-icon icon="mdi-shape-outline" size="20" /><span><strong>{{ shape.text || t('talents.design.newShape') }}</strong><small>{{ t('talents.design.shapeTypes.' + shape.shape) }}</small></span><v-icon icon="mdi-pencil-outline" size="16" /></button></div>
-
+                    <TalentDecorationStack v-model="shapeStack" :shapes="draft.decorations ?? []"
+                      :selected-layer="selectedLayerId" :selected-shape="selectedShapeId"
+                      @select-layer="selectLayer" @edit-shape="editShape" @remove-layer="clearRemovedLayer">
+                      <template #header="{ addLayer, canAddLayer }">
+                        <section class="talent-editor__inspector-section">
+                          <div class="talent-editor__inspector-heading">
+                            <v-icon icon="mdi-layers-outline" />
+                            <h3>{{ t('talents.layers.heading') }}</h3>
+                          </div>
+                          <p class="talent-editor__field-hint">{{ t('talents.design.shapesHint') }}</p>
+                          <v-btn color="primary" variant="tonal" prepend-icon="mdi-plus" block class="mt-3"
+                            :disabled="(draft.decorations?.length ?? 0) >= 101" @click="addShape()">{{ t('talents.design.addShape') }}</v-btn>
+                          <v-btn block variant="tonal" prepend-icon="mdi-layers-plus" class="mt-2"
+                            :disabled="!canAddLayer" @click="addLayer">{{ t('talents.layers.add') }}</v-btn>
+                        </section>
+                      </template>
+                    </TalentDecorationStack>
                   </template>
                 </div>
               </aside>
-              <main class="talent-editor__graph"><TalentCanvas :tree="previewTree!" :room-id="roomId" editable :selected="selected" :region-id="selectRegion" @region="setRegion" @select="selected = $event" @edit-node="editNode" @edit-subtree="editSubtree" @move-subtree="moveSubtree" @resize-subtree="resizeSubtree" @connect="connectNodes" @disconnect="disconnectNodes" @style-connection="styleConnection" @arrow-connection="arrowConnection" @subtree-drag-start="startSubtreeMove" @subtree-drag-end="endSubtreeMove" @move="moveNode" @create="addNode" @create-decoration="addShape" @edit-decoration="editShape" @move-decoration="moveShape" @resize-decoration="resizeShape"><template #toolbar-actions><v-btn v-if="selectedNode" icon="mdi-pencil-outline" variant="text" size="small" :aria-label="t('talents.design.editTalent')" :title="t('talents.design.editTalent')" @click="editNode(selectedNode.id)" /><v-btn prepend-icon="mdi-plus" color="primary" variant="tonal" size="small" @click="addNode()">{{ t('talents.addNode') }}</v-btn></template></TalentCanvas></main>
+              <main class="talent-editor__graph"><TalentCanvas :tree="previewTree!" :selected-layer="selectedLayerId" @move-layer="moveLayer" :room-id="roomId" editable :selected="selected" :region-id="selectRegion" @region="setRegion" @select="selected = $event" @edit-node="editNode" @edit-subtree="editSubtree" @move-subtree="moveSubtree" @resize-subtree="resizeSubtree" @connect="connectNodes" @disconnect="disconnectNodes" @style-connection="styleConnection" @arrow-connection="arrowConnection" @subtree-drag-start="startSubtreeMove" @subtree-drag-end="endSubtreeMove" @move="moveNode" @create="addNode" @create-decoration="addShape" @edit-decoration="editShape" @move-decoration="moveShape" @resize-decoration="resizeShape"><template #toolbar-actions><v-btn v-if="selectedNode" icon="mdi-pencil-outline" variant="text" size="small" :aria-label="t('talents.design.editTalent')" :title="t('talents.design.editTalent')" @click="editNode(selectedNode.id)" /><v-btn prepend-icon="mdi-plus" color="primary" variant="tonal" size="small" @click="addNode()">{{ t('talents.addNode') }}</v-btn></template>
+              </TalentCanvas></main>
             </div>
           </v-defaults-provider>
       <RoomSlidePanel class="talent-editor__context-panel" :model-value="!!nodeDraft" :label="t('talents.design.editTalent')" width="480px" :modal="false" :before-close="canCloseContext" @update:model-value="!$event && closeContext()">
@@ -70,26 +81,65 @@
       </RoomSlidePanel>
       <RoomSlidePanel class="talent-editor__context-panel" :model-value="!!selectedShape" :label="t('talents.design.editShape')" width="480px" :modal="false" :before-close="canCloseContext" @update:model-value="!$event && closeContext()">
         <v-card v-if="selectedShape" class="talents-ui talent-editor__context-editor"><v-card-title class="talent-popup__heading"><span class="talent-popup__icon"><v-icon icon="mdi-shape-outline" size="30" /></span><div><div class="talents-ui__eyebrow">{{ draft?.name }}</div><h2>{{ t('talents.design.editShape') }}</h2></div><AppCloseButton @click="closeContext" /></v-card-title><v-divider /><v-card-text class="talent-popup__body"><v-defaults-provider :defaults="formDefaults"><div class="talent-editor__context-fields">
-                    <section v-if="selectedShape" class="talent-editor__inspector-section talent-shape-fields">
-                      <div class="talent-editor__shape-setting-label">{{ t('talents.design.shapeType') }}</div>
-                      <div class="talent-editor__shape-type-picker" role="group" :aria-label="t('talents.design.shapeType')"><v-btn v-for="type in shapeTypes" :key="type.value" :icon="type.icon" :variant="selectedShape.shape === type.value ? 'tonal' : 'text'" :color="selectedShape.shape === type.value ? 'primary' : undefined" size="small" :title="type.title" :aria-label="type.title" :aria-pressed="selectedShape.shape === type.value" @click="selectShapeType(type.value)" /></div>
-                      <div class="talent-editor__shape-setting-label">{{ t('talents.design.shapeTransform') }}</div>
-                      <div class="talent-editor__shape-type-picker" role="group" :aria-label="t('talents.design.shapeTransform')">
-                        <v-btn v-for="flip in shapeFlips" :key="flip.value" :icon="flip.icon" :variant="selectedShape[flip.value] ? 'tonal' : 'text'" :color="selectedShape[flip.value] ? 'primary' : undefined" size="small" :title="t('talents.design.' + flip.value)" :aria-label="t('talents.design.' + flip.value)" :aria-pressed="!!selectedShape[flip.value]" @click="selectedShape[flip.value] = !selectedShape[flip.value]" />
-                        <v-btn icon="mdi-rotate-left" variant="text" size="small" :title="t('talents.design.rotateLeft')" :aria-label="t('talents.design.rotateLeft')" @click="rotateShape(-90)" />
-                        <v-btn icon="mdi-rotate-right" variant="text" size="small" :title="t('talents.design.rotateRight')" :aria-label="t('talents.design.rotateRight')" @click="rotateShape(90)" />
-                        <v-btn icon="mdi-restore" variant="text" size="small" :title="t('talents.design.resetTransform')" :aria-label="t('talents.design.resetTransform')" @click="Object.assign(selectedShape, { rotation: 0, flipX: false, flipY: false })" />
-                      </div>
-                      <v-text-field :model-value="selectedShape.rotation ?? 0" type="number" min="0" max="359" :label="t('talents.design.rotation')" @update:model-value="setShapeRotation(Number($event))" />
-                      <v-textarea v-model="selectedShape.text" :label="t('talents.design.shapeText')" rows="3" auto-grow :maxlength="4000" />
-                      <div class="talent-editor__shape-setting-label">{{ t('talents.design.textFormatting') }}</div>
-                      <div class="talent-editor__shape-type-picker shape-format-picker" role="group" :aria-label="t('talents.design.textFormatting')"><v-btn v-for="format in shapeFormats" :key="format.value" :icon="format.icon" :variant="selectedShape[format.value] ? 'tonal' : 'text'" :color="selectedShape[format.value] ? 'primary' : undefined" size="small" :title="format.title" :aria-label="format.title" :aria-pressed="!!selectedShape[format.value]" @click="selectedShape[format.value] = !selectedShape[format.value]" /></div>
-                      <div class="talent-editor__shape-setting-label">{{ t('talents.design.shapeColor') }}</div>
-                      <TalentColorPicker v-model="selectedShape.color" />
-                      <div class="talent-editor__shape-size-heading"><span>{{ t('talents.design.shapeFontSize') }}</span><output>{{ selectedShape.fontSize }} px</output></div><v-slider v-model="selectedShape.fontSize" :min="10" :max="48" :step="1" :name="t('talents.design.shapeFontSize')" thumb-label color="primary" hide-details class="talent-editor__shape-size-slider" />
-                      <div class="talent-editor__coordinate-row"><v-text-field v-model.number="selectedShape.width" @update:model-value="selectedShape.shape === 'circle' && (selectedShape.height = Number($event))" type="number" min="24" max="5000" :label="t('talents.width')" /><v-text-field v-model.number="selectedShape.height" :disabled="selectedShape.shape === 'circle'" type="number" min="24" max="5000" :label="t('talents.height')" /></div>
-
-                    </section>
+                    <div class="talent-editor__shape-fields talent-shape-fields">
+                      <section class="talent-editor__inspector-section">
+                        <v-text-field
+                          v-model="selectedShape.name"
+                          :label="t('talents.design.shapeName')"
+                          :hint="t('talents.design.shapeNameHint')"
+                          :maxlength="200" persistent-hint
+                        />
+                        <v-textarea v-model="selectedShape.text" :label="t('talents.design.shapeText')" rows="3" auto-grow :maxlength="4000" />
+                        <div class="talent-editor__shape-setting-label">{{ t('talents.design.textFormatting') }}</div>
+                        <div class="talent-editor__shape-type-picker shape-format-picker" role="group" :aria-label="t('talents.design.textFormatting')"><v-btn v-for="format in shapeFormats" :key="format.value" :icon="format.icon" :variant="selectedShape[format.value] ? 'tonal' : 'text'" :color="selectedShape[format.value] ? 'primary' : undefined" size="small" :title="format.title" :aria-label="format.title" :aria-pressed="!!selectedShape[format.value]" @click="selectedShape[format.value] = !selectedShape[format.value]" /></div>
+                      </section>
+                      <v-expansion-panels v-model="shapeSections" multiple variant="accordion" class="talent-editor__inspector-accordions">
+                        <v-expansion-panel value="shape">
+                          <v-expansion-panel-title>
+                            <v-icon icon="mdi-shape-outline" size="18" class="mr-2" />{{ t('talents.design.shapeType') }}
+                          </v-expansion-panel-title>
+                          <v-expansion-panel-text>
+                            <div class="talent-editor__shape-type-picker" role="group" :aria-label="t('talents.design.shapeType')"><v-btn v-for="type in shapeTypes" :key="type.value" :icon="type.icon" :variant="selectedShape.shape === type.value ? 'tonal' : 'text'" :color="selectedShape.shape === type.value ? 'primary' : undefined" size="small" :title="type.title" :aria-label="type.title" :aria-pressed="selectedShape.shape === type.value" @click="selectShapeType(type.value)" /></div>
+                            <v-switch
+                              v-model="selectedShape.centerLines"
+                              :label="t('talents.design.centerLines')"
+                              :aria-label="t('talents.design.centerLines')"
+                              hide-details
+                            />
+                            <div class="talent-editor__shape-setting-label">{{ t('talents.design.shapeTransform') }}</div>
+                            <div class="talent-editor__shape-type-picker" role="group" :aria-label="t('talents.design.shapeTransform')">
+                              <v-btn v-for="flip in shapeFlips" :key="flip.value" :icon="flip.icon" :variant="selectedShape[flip.value] ? 'tonal' : 'text'" :color="selectedShape[flip.value] ? 'primary' : undefined" size="small" :title="t('talents.design.' + flip.value)" :aria-label="t('talents.design.' + flip.value)" :aria-pressed="!!selectedShape[flip.value]" @click="selectedShape[flip.value] = !selectedShape[flip.value]" />
+                              <v-btn icon="mdi-rotate-left" variant="text" size="small" :title="t('talents.design.rotateLeft')" :aria-label="t('talents.design.rotateLeft')" @click="rotateShape(-90)" />
+                              <v-btn icon="mdi-rotate-right" variant="text" size="small" :title="t('talents.design.rotateRight')" :aria-label="t('talents.design.rotateRight')" @click="rotateShape(90)" />
+                              <v-btn icon="mdi-restore" variant="text" size="small" :title="t('talents.design.resetTransform')" :aria-label="t('talents.design.resetTransform')" @click="Object.assign(selectedShape, { rotation: 0, flipX: false, flipY: false })" />
+                            </div>
+                            <div class="talent-editor__shape-size-heading"><span>{{ t('talents.design.rotation') }}</span><output>{{ Number((selectedShape.rotation ?? 0).toFixed(2)) }}°</output></div>
+                            <v-slider :model-value="selectedShape.rotation ?? 0" :min="0" :max="359" :step="1" :name="t('talents.design.rotation')" thumb-label color="primary" hide-details class="talent-editor__shape-size-slider" @update:model-value="setShapeRotation" />
+                            <div class="talent-editor__coordinate-row"><v-text-field v-model.number="selectedShape.width" @update:model-value="selectedShape.shape === 'circle' && (selectedShape.height = Number($event))" type="number" min="24" max="5000" :label="t('talents.width')" /><v-text-field v-model.number="selectedShape.height" :disabled="selectedShape.shape === 'circle'" type="number" min="24" max="5000" :label="t('talents.height')" /></div>
+                          </v-expansion-panel-text>
+                        </v-expansion-panel>
+                        <v-expansion-panel value="appearance">
+                          <v-expansion-panel-title>
+                            <v-icon icon="mdi-palette-outline" size="18" class="mr-2" />{{ t('talents.design.appearance') }}
+                          </v-expansion-panel-title>
+                          <v-expansion-panel-text>
+                            <div class="talent-editor__shape-setting-label">{{ t('talents.design.shapeColor') }}</div>
+                            <TalentColorPicker v-model="selectedShape.color" v-model:custom-color="selectedShape.customColor" allow-custom />
+                            <div class="talent-editor__shape-size-heading">
+                              <span>{{ t('talents.design.shapeBackgroundOpacity') }}</span>
+                              <output>{{ selectedShape.backgroundOpacity ?? TALENT_SHAPE_DEFAULT_BACKGROUND_OPACITY }}%</output>
+                            </div>
+                            <v-slider
+                              :model-value="selectedShape.backgroundOpacity ?? TALENT_SHAPE_DEFAULT_BACKGROUND_OPACITY"
+                              :min="0" :max="100" :step="1" :name="t('talents.design.shapeBackgroundOpacity')"
+                              thumb-label color="primary" hide-details class="talent-editor__shape-size-slider"
+                              @update:model-value="selectedShape.backgroundOpacity = $event"
+                            />
+                            <div class="talent-editor__shape-size-heading"><span>{{ t('talents.design.shapeFontSize') }}</span><output>{{ selectedShape.fontSize }} px</output></div><v-slider v-model="selectedShape.fontSize" :min="10" :max="48" :step="1" :name="t('talents.design.shapeFontSize')" thumb-label color="primary" hide-details class="talent-editor__shape-size-slider" />
+                          </v-expansion-panel-text>
+                        </v-expansion-panel>
+                      </v-expansion-panels>
+                    </div>
         </div></v-defaults-provider></v-card-text><v-card-actions class="talent-popup__footer"><v-btn color="error" variant="text" prepend-icon="mdi-delete-outline" @click="deleteShape(selectedShape.id)">{{ t('talents.design.deleteShape') }}</v-btn><v-spacer /><v-btn variant="text" @click="closeContext">{{ t('common.cancel') }}</v-btn><v-btn color="primary" variant="flat" prepend-icon="mdi-check" @click="applyShape">{{ t('talents.design.applyToTree') }}</v-btn></v-card-actions></v-card>
       </RoomSlidePanel>
         </v-card-text>
@@ -105,9 +155,10 @@ import AppCloseButton from '@/shared/ui/AppCloseButton.vue';
 import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { talentRoom, talentImageRequest } from '@/features/rooms/services/talents.service';
-import { validateTalentTree, validateTalentCatalog, talentConnectionError } from '@shared/rooms/talents';
-import { emptyConditions, type TalentTree, type TalentDecoration, type TalentRank, type TalentConnectorSide, type TalentConnectionStyle, type TalentArrowStyle, type TalentNode, type TalentIcon, type TalentSubtree, type TalentResult } from '@shared/rooms/talents.types';
+import { validateTalentTree, validateTalentCatalog, talentConnectionError, decorationStack } from '@shared/rooms/talents';
+import { emptyConditions, TALENT_SHAPE_DEFAULT_BACKGROUND_OPACITY, type TalentTree, type TalentDecoration, type TalentRank, type TalentConnectorSide, type TalentConnectionStyle, type TalentArrowStyle, type TalentNode, type TalentIcon, type TalentSubtree, type TalentResult } from '@shared/rooms/talents.types';
 import RoomSlidePanel from '@/features/rooms/components/RoomSlidePanel.component.vue';
+import TalentDecorationStack from './TalentDecorationStack.component.vue';
 import TalentCanvas from '@/features/rooms/components/talents/TalentCanvas.component.vue';
 import TalentConditions from '@/features/rooms/components/talents/TalentConditions.component.vue';
 import AppDropdown from '@/shared/ui/AppDropdown.component.vue';
@@ -125,7 +176,27 @@ const draft = ref<TalentTree>(), original = ref(''), localError = ref(''), tab =
 const resetDialog = ref(false), resetMembers = ref<NonNullable<TalentResult['resetRequired']>>([]);
 const inspectorSections = ref<string[]>(['connections']);
 const contextSections = ref<string[]>(['connections']);
+const shapeSections = ref<string[]>(['shape']);
 const dirty = computed(() => JSON.stringify(draft.value) !== original.value);
+const selectedLayerId = ref<string | null>(null);
+const shapeStack = computed({
+  get: () => draft.value ? decorationStack(draft.value) : [],
+  set: stack => { if (draft.value) draft.value.decorationStack = stack; },
+});
+watch(tab, value => { if (value !== 'shapes') selectedLayerId.value = null; });
+function selectLayer(id: string) {
+  if (prepareContext()) selectedLayerId.value = id;
+}
+function clearRemovedLayer(id: string) {
+  if (selectedLayerId.value === id) selectedLayerId.value = null;
+}
+function moveLayer(positions: { id: string; x: number; y: number }[]) {
+  const members = new Map(positions.map(point => [point.id, point]));
+  for (const shape of draft.value?.decorations ?? []) {
+    const point = members.get(shape.id);
+    if (point) { shape.x = point.x; shape.y = point.y; }
+  }
+}
 const selectedShapeId = ref<string | null>(null);
 const selectedShape = ref<TalentDecoration | null>(null);
 const previewTree = computed(() => {
@@ -133,7 +204,7 @@ const previewTree = computed(() => {
   return { ...draft.value, decorations: (draft.value.decorations ?? []).map(shape => shape.id === selectedShape.value!.id ? selectedShape.value! : shape) };
 });
 const shapeFormats = computed(() => ([{ value: 'bold', icon: 'mdi-format-bold' }, { value: 'italic', icon: 'mdi-format-italic' }, { value: 'underline', icon: 'mdi-format-underline' }, { value: 'strikethrough', icon: 'mdi-format-strikethrough' }] as const).map(format => ({ ...format, title: t('talents.design.' + format.value) })));
-const shapeTypes = computed(() => ([{ value: 'rectangle', icon: 'mdi-rectangle-outline' }, { value: 'rounded', icon: 'mdi-square-rounded-outline' }, { value: 'ellipse', icon: 'mdi-ellipse-outline' }, { value: 'diamond', icon: 'mdi-rhombus-outline' }, { value: 'circle', icon: 'mdi-circle-outline' }, { value: 'triangle', icon: 'mdi-triangle-outline' }, { value: 'hexagon', icon: 'mdi-hexagon-outline' }, { value: 'octagon', icon: 'mdi-octagon-outline' }] as const).map(type => ({ ...type, title: t('talents.design.shapeTypes.' + type.value) })));
+const shapeTypes = computed(() => ([{ value: 'rectangle', icon: 'mdi-rectangle-outline' }, { value: 'rounded', icon: 'mdi-square-rounded-outline' }, { value: 'ellipse', icon: 'mdi-ellipse-outline' }, { value: 'diamond', icon: 'mdi-rhombus-outline' }, { value: 'circle', icon: 'mdi-circle-outline' }, { value: 'triangle', icon: 'mdi-triangle-outline' }, { value: 'hexagon', icon: 'mdi-hexagon-outline' }, { value: 'octagon', icon: 'mdi-octagon-outline' }, { value: 'pentagon', icon: 'mdi-pentagon-outline' }, { value: 'star', icon: 'mdi-star-outline' }] as const).map(type => ({ ...type, title: t('talents.design.shapeTypes.' + type.value) })));
 
 const linkTrees = computed(() => service.state.snapshot?.trees.filter(tree => tree.id !== draft.value?.id) ?? []);
 const parentTrees = computed(() => linkTrees.value.filter(tree => { if (!draft.value) return false; try { validateTalentCatalog([...(service.state.snapshot?.trees ?? []).filter(tree => tree.id !== draft.value!.id), { ...draft.value, parentTreeId: tree.id }]); return true; } catch { return false; } }));
@@ -153,7 +224,7 @@ const currencies = computed(() => ['global', 'tree', 'both'].map(value => ({ val
 const modes = computed(() => ['all', 'any'].map(value => ({ value, title: t('talents.' + value) })));
 const levelPositions = computed(() => ['top', 'bottom', 'top-left', 'top-right', 'bottom-left', 'bottom-right'].map(value => ({ value, title: t('talents.positions.' + value) })));
 watch(() => [props.tree, open.value] as const, ([tree, isOpen]) => { if (!isOpen) return; initialize(tree); }, { immediate: true });
-function initialize(tree: TalentTree) { draft.value = JSON.parse(JSON.stringify(tree)); original.value = JSON.stringify(tree); baseRevision.value = service.state.snapshot?.revision ?? 0; selected.value = null; selectedShapeId.value = null; selectedShape.value = null; tab.value = 'tree'; localError.value = ''; nodeDraft.value = null; subtreeDraft.value = null; }
+function initialize(tree: TalentTree) { selectedLayerId.value = null; draft.value = JSON.parse(JSON.stringify(tree)); original.value = JSON.stringify(tree); baseRevision.value = service.state.snapshot?.revision ?? 0; selected.value = null; selectedShapeId.value = null; selectedShape.value = null; tab.value = 'tree'; localError.value = ''; nodeDraft.value = null; subtreeDraft.value = null; }
 watch(() => service.state.snapshot?.canManage, canManage => { if (!canManage) open.value = false; });
 const selectedNode = computed(() => draft.value?.nodes.find(n => n.id === selected.value));
 function uid() { return crypto.randomUUID(); }
@@ -175,15 +246,35 @@ function selectShapeType(type: TalentDecoration['shape']) {
 }
 function addShape(point?: { x: number; y: number }) {
   if (!prepareContext() || (draft.value!.decorations?.length ?? 0) >= 101) return;
-  const shape: TalentDecoration = { id: uid(), shape: 'rounded', text: t('talents.design.newShape'), color: 'primary', fontSize: 16, x: Math.round(((point?.x ?? 160) - 120) / 20) * 20, y: Math.round(((point?.y ?? 160) - 60) / 20) * 20, width: 240, height: 120 };
-  (draft.value!.decorations ??= []).push(shape); openShape(shape);
+  const shape: TalentDecoration = { id: uid(), shape: 'rounded', text: '', color: 'primary', fontSize: 16, x: Math.round(((point?.x ?? 160) - 120) / 20) * 20, y: Math.round(((point?.y ?? 160) - 60) / 20) * 20, width: 240, height: 120 };
+  (draft.value!.decorations ??= []).push(shape);
+  if (draft.value!.decorationStack) shapeStack.value = [{ type: 'shape', id: shape.id }, ...shapeStack.value];
+  openShape(shape);
 }
-function openShape(shape: TalentDecoration) { selectedShape.value = JSON.parse(JSON.stringify(shape)); selectedShapeId.value = shape.id; tab.value = 'shapes'; contextBaseline.value = JSON.stringify(selectedShape.value); }
+function openShape(shape: TalentDecoration) { shapeSections.value = ['shape']; selectedLayerId.value = null; selectedShape.value = JSON.parse(JSON.stringify(shape)); selectedShapeId.value = shape.id; tab.value = 'shapes'; contextBaseline.value = JSON.stringify(selectedShape.value); }
 function editShape(id: string) { if (!prepareContext()) return; const shape = draft.value?.decorations?.find(shape => shape.id === id); if (shape) openShape(shape); }
-function applyShape() { if (!selectedShape.value || !draft.value) return; const shape = JSON.parse(JSON.stringify(selectedShape.value)) as TalentDecoration; const index = draft.value.decorations!.findIndex(existing => existing.id === shape.id); if (index >= 0) draft.value.decorations![index] = shape; closeContext(); }
+function applyShape() {
+  if (!selectedShape.value || !draft.value) return;
+  const shape = JSON.parse(JSON.stringify(selectedShape.value)) as TalentDecoration;
+  const name = shape.name?.trim();
+  if (name) shape.name = name;
+  else delete shape.name;
+  if (shape.shape !== 'freeForm') delete shape.geometry;
+  const index = draft.value.decorations!.findIndex(existing => existing.id === shape.id);
+  if (index >= 0) draft.value.decorations![index] = shape;
+  closeContext();
+}
 function moveShape(id: string, x: number, y: number) { const shape = draft.value?.decorations?.find(shape => shape.id === id); if (shape) { shape.x = x; shape.y = y; } if (selectedShape.value?.id === id) { selectedShape.value.x = x; selectedShape.value.y = y; const baseline = JSON.parse(contextBaseline.value); Object.assign(baseline, { x, y }); contextBaseline.value = JSON.stringify(baseline); } }
 function resizeShape(id: string, width: number, height: number) { const shape = draft.value?.decorations?.find(shape => shape.id === id); if (shape) { shape.width = width; shape.height = height; } if (selectedShape.value?.id === id) { selectedShape.value.width = width; selectedShape.value.height = height; const baseline = JSON.parse(contextBaseline.value); Object.assign(baseline, { width, height }); contextBaseline.value = JSON.stringify(baseline); } }
-function deleteShape(id: string) { draft.value!.decorations = draft.value!.decorations!.filter(shape => shape.id !== id); closeContext(); }
+function deleteShape(id: string) {
+  if (!draft.value) return;
+  draft.value.decorations = draft.value.decorations?.filter(shape => shape.id !== id);
+  if (draft.value.decorationStack) {
+    shapeStack.value = shapeStack.value.filter(entry => entry.type !== 'shape' || entry.id !== id)
+      .map(entry => entry.type === 'layer' ? { ...entry, shapeIds: entry.shapeIds.filter(shapeId => shapeId !== id) } : entry);
+  }
+  closeContext();
+}
 function addNode(point?: { x: number; y: number }) { if (!prepareContext()) return; nodeIsNew.value = true; nodeParents.value = []; nodeDraft.value = makeNode(); if (point) { nodeDraft.value.x = Math.round(point.x - 32); nodeDraft.value.y = Math.round(point.y - 32); nodeDraft.value.subtreeId = draft.value!.subtrees.find(region => point.x >= region.x && point.x <= region.x + region.width && point.y >= region.y && point.y <= region.y + region.height)?.id ?? null; } contextBaseline.value = JSON.stringify([nodeDraft.value, nodeParents.value]); }
 function editNode(id: string) { if (!prepareContext()) return; const node = draft.value?.nodes.find(node => node.id === id); if (!node) return; selected.value = id; nodeIsNew.value = false; nodeParents.value = draft.value!.edges.filter(edge => edge.child === id).map(edge => edge.parent); nodeDraft.value = JSON.parse(JSON.stringify(node)); contextBaseline.value = JSON.stringify([nodeDraft.value, nodeParents.value]); }
 function applyNode() {

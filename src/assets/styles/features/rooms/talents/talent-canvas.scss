@@ -1029,3 +1029,48 @@
     filter: none;
   }
 }
+
+.talent-canvas {
+  &__layer-frame {
+    position: absolute;
+    z-index: 8;
+    left: var(--talent-layer-frame-left);
+    top: var(--talent-layer-frame-top);
+    width: var(--talent-layer-frame-width);
+    height: var(--talent-layer-frame-height);
+    outline: 1px dashed rgb(var(--v-theme-primary));
+    outline-offset: 3px;
+    pointer-events: none;
+  }
+
+  &__layer-move {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    display: grid;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    border: 1px solid rgba(var(--v-theme-primary), .4);
+    border-radius: 7px;
+    background: rgb(var(--v-theme-surface));
+    color: rgb(var(--v-theme-primary));
+    opacity: 0;
+    pointer-events: none;
+    touch-action: none;
+    cursor: grab;
+  }
+
+  &__layer-frame--hovered &__layer-move,
+  &__layer-move:focus-visible {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+
+@media (hover: none) {
+  .talent-canvas__layer-frame .talent-canvas__layer-move {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}

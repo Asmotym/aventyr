@@ -1,5 +1,5 @@
 import { convertLegacyTalentTree } from './talent-layout-compat';
-import { TALENT_SHAPES, TALENT_COLORS, emptyTalentProgress, type TalentConditions, type TalentNode, type TalentNodeState, type TalentPayment, type TalentPlayer, type TalentProgress, type TalentRankPayment, type TalentRequirementGroup, type TalentSettings, type TalentTree } from './talents.types';
+import { TALENT_SHAPES, TALENT_MAX_DECORATION_LAYERS, type TalentDecorationStackEntry, TALENT_FREE_FORM_MAX_POINTS, TALENT_COLORS, emptyTalentProgress, type TalentConditions, type TalentNode, type TalentNodeState, type TalentPayment, type TalentPlayer, type TalentProgress, type TalentRankPayment, type TalentRequirementGroup, type TalentSettings, type TalentTree } from './talents.types';
 export function rankPayment(payment?: TalentPayment): TalentRankPayment {
     return typeof payment === 'string' ? { tree: payment === 'tree' ? 1 : 0, global: payment === 'global' ? 1 : 0 } : payment ?? { tree: 0, global: 0 };
 }
@@ -207,6 +207,31 @@ export function nodeStates(tree: TalentTree, player: TalentPlayer, settings: Tal
     }));
 }
 /** Parse untrusted definitions without permitting arbitrary object keys or executable expressions. */
+export function validTalentFreeForm(value: unknown): boolean {
+    if (!value || typeof value !== 'object' || !('closed' in value) || typeof value.closed !== 'boolean'
+        || !('points' in value) || !Array.isArray(value.points) || value.points.length > TALENT_FREE_FORM_MAX_POINTS)
+        return false;
+    const distinct = new Set<string>();
+    for (const point of value.points) {
+        if (!point || !Number.isFinite(point.x) || !Number.isFinite(point.y)
+            || point.x < 0 || point.x > 100 || point.y < 0 || point.y > 100)
+            return false;
+        distinct.add(point.x + ',' + point.y);
+    }
+    return distinct.size >= (value.closed ? 3 : 2);
+}
+
+export function decorationStack(tree: TalentTree): TalentDecorationStackEntry[] {
+    return tree.decorationStack ?? [...(tree.decorations ?? [])].reverse().map(shape => ({ type: 'shape', id: shape.id }));
+}
+
+export function orderedDecorations(tree: TalentTree) {
+    if (!tree.decorationStack) return tree.decorations ?? [];
+    const shapes = new Map((tree.decorations ?? []).map(shape => [shape.id, shape]));
+    return decorationStack(tree).flatMap(entry => entry.type === 'layer' ? entry.shapeIds : [entry.id])
+        .reverse().flatMap(id => shapes.get(id) ?? []);
+}
+
 export function validateTalentTree(value: unknown): TalentTree {
     const tree = structuredClone(convertLegacyTalentTree(value)) as TalentTree;
     const fail = (message: string): never => { throw new Error(message); };
@@ -230,11 +255,47 @@ export function validateTalentTree(value: unknown): TalentTree {
         if (!Array.isArray(tree.decorations) || tree.decorations.length > 101 || new Set(tree.decorations.map(shape => shape?.id)).size !== tree.decorations.length)
             fail('Invalid decorative shapes');
         for (const shape of tree.decorations) {
-            if (!shape || !id(shape.id) || !TALENT_SHAPES.includes(shape.shape) || !text(shape.text, 4000, true) || !TALENT_COLORS.includes(shape.color) || !Number.isInteger(shape.fontSize) || shape.fontSize < 10 || shape.fontSize > 48 || [shape.bold, shape.italic, shape.underline, shape.strikethrough, shape.flipX, shape.flipY].some(value => value !== undefined && typeof value !== 'boolean') || ![shape.x, shape.y, shape.width, shape.height].every(coordinate) || shape.width < 24 || shape.height < 24 || shape.width > 5000 || shape.height > 5000)
+            // The former sector preset uses the same geometry as Hexagon.
+            if (shape && (shape.shape as string) === 'sector-hexagon')
+                shape.shape = 'hexagon';
+            if (!shape || !id(shape.id) || (shape.shape !== 'freeForm' && !TALENT_SHAPES.includes(shape.shape)) || !text(shape.text, 4000, true) || !TALENT_COLORS.includes(shape.color) || !Number.isInteger(shape.fontSize) || shape.fontSize < 10 || shape.fontSize > 48 || [shape.bold, shape.italic, shape.underline, shape.strikethrough, shape.flipX, shape.flipY, shape.centerLines].some(value => value !== undefined && typeof value !== 'boolean') || ![shape.x, shape.y, shape.width, shape.height].every(coordinate) || shape.width < 24 || shape.height < 24 || shape.width > 5000 || shape.height > 5000)
                 fail('Invalid decorative shape');
+            if (shape.name !== undefined && !text(shape.name))
+                fail('Invalid decorative shape name');
             if (shape.rotation !== undefined && (!Number.isFinite(shape.rotation) || shape.rotation < 0 || shape.rotation >= 360))
                 fail('Invalid decorative shape rotation');
+            if (shape.customColor !== undefined && (typeof shape.customColor !== 'string' || !/^#[0-9a-f]{6}$/i.test(shape.customColor)))
+                fail('Invalid decorative shape color');
+            if (shape.backgroundOpacity !== undefined && !integer(shape.backgroundOpacity, 100))
+                fail('Invalid decorative shape background opacity');
+            if (shape.shape === 'freeForm' ? !validTalentFreeForm(shape.geometry) : shape.geometry !== undefined)
+                fail('Invalid free form shape geometry');
         }
+    }
+    if (tree.decorationStack !== undefined) {
+        const shapeIds = new Set((tree.decorations ?? []).map(shape => shape.id));
+        const unseen = new Set(shapeIds);
+        const layers = new Set<string>();
+        const stack = tree.decorationStack;
+        if (!Array.isArray(stack) || stack.length > shapeIds.size + TALENT_MAX_DECORATION_LAYERS)
+            fail('Invalid decoration stack');
+        for (const entry of stack) {
+            if (!entry || !id(entry.id))
+                fail('Invalid decoration stack');
+            if (entry.type === 'shape') {
+                if (!unseen.delete(entry.id)) fail('Invalid decoration stack');
+            } else if (entry.type === 'layer') {
+                if (shapeIds.has(entry.id) || layers.has(entry.id) || !text(entry.name)
+                    || !Array.isArray(entry.shapeIds) || entry.shapeIds.length > shapeIds.size
+                    || entry.shapeIds.some(shapeId => !unseen.delete(shapeId)))
+                    fail('Invalid decoration stack');
+                layers.add(entry.id);
+            } else {
+                fail('Invalid decoration stack');
+            }
+        }
+        if (unseen.size || layers.size > TALENT_MAX_DECORATION_LAYERS)
+            fail('Invalid decoration stack');
     }
     const nodes = new Set(tree.nodes.map(n => n?.id)), subtrees = new Set(tree.subtrees.map(s => s?.id));
     if (nodes.size !== tree.nodes.length || subtrees.size !== tree.subtrees.length)

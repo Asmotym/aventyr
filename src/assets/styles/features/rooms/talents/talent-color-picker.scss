@@ -15,6 +15,10 @@
     box-shadow: 0 0 0 1px var(--talent-border);
     color: rgb(var(--talent-on-accent));
   }
+  &__swatch--custom {
+    background: conic-gradient(#f04444, #f8c64b, #70d85d, #46bdec, #8c58e8, #f04444);
+    color: #141414;
+  }
   &__swatch:hover,&__swatch:focus-visible,&__swatch.talent-color-picker__swatch--selected {
     outline: 2px solid var(--swatch-color);
     outline-offset: 3px;

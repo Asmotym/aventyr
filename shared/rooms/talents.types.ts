@@ -68,13 +68,25 @@ export interface TalentEdge {
     style?: TalentConnectionStyle;
     arrow?: TalentArrowStyle;
 }
-export const TALENT_SHAPES = ['rectangle', 'rounded', 'ellipse', 'diamond', 'circle', 'triangle', 'hexagon', 'octagon'] as const;
+export const TALENT_SHAPES = ['rectangle', 'rounded', 'ellipse', 'diamond', 'circle', 'triangle', 'hexagon', 'octagon', 'pentagon', 'star'] as const;
+export const TALENT_FREE_FORM_MAX_POINTS = 128;
+export interface TalentShapePoint { x: number; y: number }
+export interface TalentFreeForm {
+    points: TalentShapePoint[];
+    closed: boolean;
+}
+export const TALENT_SHAPE_DEFAULT_BACKGROUND_OPACITY = 8;
 export interface TalentDecoration {
+    name?: string;
+    customColor?: string;
+    backgroundOpacity?: number;
     rotation?: number;
     flipX?: boolean;
     flipY?: boolean;
     id: string;
-    shape: typeof TALENT_SHAPES[number];
+    shape: typeof TALENT_SHAPES[number] | 'freeForm';
+    geometry?: TalentFreeForm;
+    centerLines?: boolean;
     text: string;
     color: TalentColor;
     fontSize: number;
@@ -87,6 +99,15 @@ export interface TalentDecoration {
     width: number;
     height: number;
 }
+export const TALENT_MAX_DECORATION_LAYERS = 101;
+export interface TalentDecorationLayer {
+    type: 'layer';
+    id: string;
+    name: string;
+    shapeIds: string[];
+}
+export type TalentDecorationStackEntry = { type: 'shape'; id: string } | TalentDecorationLayer;
+
 export interface TalentTree extends TalentIcon {
     id: string;
     name: string;
@@ -100,6 +121,7 @@ export interface TalentTree extends TalentIcon {
     edges: TalentEdge[];
     subtrees: TalentSubtree[];
     decorations?: TalentDecoration[];
+    decorationStack?: TalentDecorationStackEntry[];
     options: {
         connectionStyle?: TalentConnectionStyle;
         connectionArrow?: TalentArrowStyle;

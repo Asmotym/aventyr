@@ -1,3 +1,7 @@
+.v-expansion-panel-text__wrapper {
+  margin-block-start: 4px;
+}
+
 /* Shared by field selectors and action menus, including teleported overlays. */
 
 :is(.v-select, .v-autocomplete, .v-combobox) {

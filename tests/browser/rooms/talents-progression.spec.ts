@@ -97,7 +97,7 @@ for (const zoomOut of [0, 3]) {
     for (let i = 0; i < zoomOut; i++) await editor.getByRole('button', { name: 'Zoom out', exact: true }).click();
     await editor.locator(".talent-canvas__toolbar").getByRole('button', { name: 'Add shape', exact: true }).click();
     const shape = editor.locator(".talent-decorations"), fields = editor.locator('.talent-shape-fields');
-    await shape.getByRole('button', { name: 'Move shape', exact: true }).hover();
+    await shape.getByRole('button', { name: 'Move shape', exact: true }).focus();
     await expect(shape.locator(".talent-decorations__decoration-resize-handle")).toHaveCount(8);
     const corner = shape.locator('.talent-decorations__decoration-resize-handle--resize-nw'), subtreeCorner = editor.locator(".talent-canvas__subtree").first().locator('.talent-canvas__subtree-resize-handle--resize-nw');
     expect(await corner.evaluate(el => getComputedStyle(el).width)).toBe(await subtreeCorner.evaluate(el => getComputedStyle(el).width));
@@ -108,6 +108,18 @@ for (const zoomOut of [0, 3]) {
     await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2); await page.mouse.down(); await page.mouse.move(handle.x + handle.width / 2 - 40 * scale, handle.y + handle.height / 2 - 20 * scale, { steps: 6 }); await page.mouse.up();
     await expect(fields.getByLabel('Width', { exact: true })).toHaveValue('280'); await expect(fields.getByLabel('Height', { exact: true })).toHaveValue('140');
     const after = (await shape.boundingBox())!; expect(after.x + after.width).toBeCloseTo(before.x + before.width, 0); expect(after.y + after.height).toBeCloseTo(before.y + before.height, 0);
+    const outlineTop = () => shape.locator('svg rect').evaluate(rect => rect.getBoundingClientRect().top);
+    expect(await outlineTop()).toBeCloseTo(after.y, 1);
+
+    // Typing an off-grid size should not leave subsequent pointer resizes off-grid.
+    await fields.getByLabel('Width', { exact: true }).fill('283');
+    const east = (await shape.locator('.talent-decorations__decoration-resize-handle--resize-e').boundingBox())!;
+    await page.mouse.move(east.x + east.width / 2, east.y + east.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(east.x + east.width / 2 + 20 * scale, east.y + east.height / 2);
+    await page.mouse.up();
+    await expect(fields.getByLabel('Width', { exact: true })).toHaveValue('300');
+    await fields.getByLabel('Width', { exact: true }).fill('280');
     for (const [edge, key] of [['e', 'ArrowRight'], ['n', 'ArrowDown'], ['w', 'ArrowRight'], ['s', 'ArrowDown']]) { await shape.locator('.talent-decorations__decoration-resize-handle--resize-' + edge).focus(); await page.keyboard.press(key!); }
     await expect(fields.getByLabel('Width', { exact: true })).toHaveValue('280'); await expect(fields.getByLabel('Height', { exact: true })).toHaveValue('140');
     await shape.locator('.talent-decorations__decoration-resize-handle--resize-e').focus(); for (let i = 0; i < 15; i++) await page.keyboard.press('ArrowLeft');
@@ -135,16 +147,43 @@ test('talents shape style buttons, palette and size slider keep text centered in
       expect(text.y + text.height / 2).toBeCloseTo(box.y + box.height / 2, 0); expect(text.x + text.width / 2).toBeCloseTo(box.x + box.width / 2, 0);
     }
   }
-  const palette = fields.getByRole('group', { name: 'Color', exact: true }); await expect(palette.getByRole('button')).toHaveCount(16);
+  await fields.getByRole('button', { name: 'Appearance', exact: true }).click();
+  const palette = fields.getByRole('group', { name: 'Color', exact: true });
+  const custom = palette.getByRole('button', { name: 'Custom Color', exact: true });
+  await expect(palette.getByRole('button')).toHaveCount(17);
+  await expect(palette.getByRole('button').last()).toHaveAttribute('title', 'Custom Color');
+  await custom.click();
+  const hex = page.getByRole('textbox', { name: 'Hex color', exact: true });
+  await hex.fill('#2468ac');
+  await hex.press('Enter');
+  await expect(custom).toHaveAttribute('aria-pressed', 'true');
+  await expect(shape.locator('polygon')).toHaveCSS('fill', 'rgba(36, 104, 172, 0.08)');
+  const opacity = fields.getByRole('slider', { name: 'Background opacity', exact: true });
+  await expect(opacity).toHaveAttribute('aria-valuenow', '8');
+  await opacity.press('Home');
+  await expect(shape.locator('polygon')).toHaveCSS('fill', 'rgba(36, 104, 172, 0)');
+  await expect(shape.locator('polygon')).toHaveCSS('stroke', 'rgba(36, 104, 172, 0.65)');
+  await opacity.press('End');
+  await expect(shape.locator('polygon')).toHaveCSS('fill', 'rgb(36, 104, 172)');
+  await expect(shape.locator('.talent-decorations__decoration-text')).toHaveCSS('color', 'rgb(255, 255, 255)');
   await palette.getByRole('button', { name: 'Purple', exact: true }).click(); await expect(palette.getByRole('button', { name: 'Purple', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(custom).toHaveAttribute('aria-pressed', 'false');
+  await custom.click();
+  await hex.fill('#2468ac');
+  await hex.press('Enter');
   const slider = fields.getByRole('slider', { name: 'Text size', exact: true }); await slider.focus(); await page.keyboard.press('End'); await expect(slider).toHaveAttribute('aria-valuenow', '48'); await page.keyboard.press('Home'); await expect(slider).toHaveAttribute('aria-valuenow', '10');
   for (let i = 0; i < 10; i++) await page.keyboard.press('ArrowRight'); await expect(slider).toHaveAttribute('aria-valuenow', '20');
   await fields.getByLabel('Width', { exact: true }).fill('400'); await fields.getByLabel('Height', { exact: true }).fill('160');
-  await shape.getByRole('button', { name: 'Move shape', exact: true }).hover(); await editor.screenshot({ path: info.outputPath('talents-shape-style-controls.png'), animations: 'disabled' });
+  await shape.getByRole('button', { name: 'Move shape', exact: true }).focus(); await editor.screenshot({ path: info.outputPath('talents-shape-style-controls.png'), animations: 'disabled' });
   await editor.getByRole('dialog', { name: 'Edit shape', exact: true }).getByRole('button', { name: 'Apply to tree', exact: true }).click();
     await editor.getByRole('button', { name: 'Save and close', exact: true }).click();
   const saved = writes.findLast(write => write.action === 'talents' && write.payload.op === 'save').payload.tree;
-  expect(saved.decorations[0]).toMatchObject({ shape: 'diamond', color: 'purple', fontSize: 20 });
+  expect(saved.decorations[0]).toMatchObject({ shape: 'diamond', color: 'purple', customColor: '#2468ac', backgroundOpacity: 100, fontSize: 20 });
+  await expect(editor).toBeHidden();
+  await page.getByRole('dialog', { name: 'Settings', exact: true }).getByRole('button', { name: 'Close', exact: true }).click();
+  await page.getByRole('button', { name: 'Talent Trees', exact: true }).click();
+  const viewer = page.getByRole('dialog', { name: 'Talent Trees', exact: true });
+  await expect(viewer.locator('.talent-decorations polygon')).toHaveCSS('fill', 'rgb(36, 104, 172)');
 });
 
 test('talents shape sidebar previews formatting, cancels edits and persists text styles in the viewer', async ({ page }, info) => {
@@ -156,21 +195,27 @@ test('talents shape sidebar previews formatting, cancels edits and persists text
   await expect(sidebar).toBeVisible(); expect((await sidebar.boundingBox())!.width).toBe(480);
   await expect(editor.locator(".talent-editor__inspector .talent-shape-fields")).toHaveCount(0);
   await expect(editor.getByRole('button', { name: 'Save and close', exact: true })).toBeDisabled();
+  await sidebar.getByLabel('Shape name', { exact: true }).fill('North marker');
+  const label = editor.locator('.talent-decorations__decoration-text');
+  await expect(label).toHaveText('');
+  await sidebar.getByRole('button', { name: 'Apply to tree', exact: true }).click();
+  await editor.getByRole('button', { name: 'North marker', exact: true }).click();
+  await expect(sidebar.getByLabel('Shape name', { exact: true })).toHaveValue('North marker');
   await sidebar.getByLabel('Shape text', { exact: true }).fill('Formatted path');
   for (const name of ['Bold', 'Italic', 'Underline', 'Strikethrough']) await sidebar.getByRole('button', { name, exact: true }).click();
   const text = editor.locator(".talent-decorations__decoration-text"); await expect(text).toHaveCSS('font-weight', '700'); await expect(text).toHaveCSS('font-style', 'italic'); await expect(text).toHaveCSS('text-decoration-line', 'underline line-through');
   await sidebar.getByRole('button', { name: 'Cancel', exact: true }).click(); await expect(sidebar).toBeHidden();
-  await expect(text).toHaveText('New annotation'); await expect(text).toHaveCSS('font-weight', '400');
+  await expect(text).toHaveText(''); await expect(text).toHaveCSS('font-weight', '400');
   const shape = editor.locator(".talent-decorations"); await shape.click({ button: 'right', position: { x: 30, y: 60 } }); await expect(sidebar).toBeVisible();
   await sidebar.getByLabel('Shape text', { exact: true }).fill('Formatted path');
   for (const name of ['Bold', 'Italic', 'Underline', 'Strikethrough']) { const button = sidebar.getByRole('button', { name, exact: true }); await button.click(); await expect(button).toHaveAttribute('aria-pressed', 'true'); }
   await editor.screenshot({ path: info.outputPath('talents-shape-format-sidebar.png'), animations: 'disabled' });
   await sidebar.getByRole('button', { name: 'Apply to tree', exact: true }).click();
-  await editor.locator(".talent-editor__subtree-list-item").filter({ hasText: 'Formatted path' }).click(); await expect(sidebar.getByRole('button', { name: 'Bold', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await editor.getByRole('button', { name: 'North marker', exact: true }).click(); await expect(sidebar.getByRole('button', { name: 'Bold', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await sidebar.getByRole('button', { name: 'Cancel', exact: true }).click();
   await editor.getByRole('button', { name: 'Save and close', exact: true }).click(); await expect(editor).toBeHidden();
   const saved = writes.findLast(write => write.action === 'talents' && write.payload.op === 'save').payload.tree;
-  expect(saved.decorations[0]).toMatchObject({ text: 'Formatted path', bold: true, italic: true, underline: true, strikethrough: true });
+  expect(saved.decorations[0]).toMatchObject({ name: 'North marker', text: 'Formatted path', bold: true, italic: true, underline: true, strikethrough: true });
   await page.getByRole('dialog', { name: 'Settings', exact: true }).getByRole('button', { name: 'Close', exact: true }).click(); await page.getByRole('button', { name: 'Talent Trees', exact: true }).click();
   const viewer = page.getByRole('dialog', { name: 'Talent Trees', exact: true }), rendered = viewer.locator(".talent-decorations__decoration-text");
   await expect(rendered).toHaveText('Formatted path'); await expect(rendered).toHaveCSS('font-weight', '700'); await expect(rendered).toHaveCSS('font-style', 'italic'); await expect(rendered).toHaveCSS('text-decoration-line', 'underline line-through');
@@ -287,7 +332,7 @@ test('talents double-click supports decorative backgrounds, ignores controls and
   await page.getByRole('button', { name: 'Room settings', exact: true }).click(); await navigate(page, 'Talent Trees'); await page.getByRole('button', { name: 'Edit tree', exact: true }).click();
   const editor = page.getByRole('dialog', { name: 'Talent Tree Editor', exact: true }), sidebar = editor.getByRole('dialog', { name: 'Edit talent', exact: true });
   await editor.locator(".talent-canvas__toolbar").getByRole('button', { name: 'Add shape', exact: true }).click(); await editor.getByRole('dialog', { name: 'Edit shape', exact: true }).getByRole('button', { name: 'Apply to tree', exact: true }).click();
-  const shape = editor.locator(".talent-decorations"); await shape.getByRole('button', { name: 'Move shape', exact: true }).dblclick(); await expect(sidebar).toBeHidden();
+  const shape = editor.locator(".talent-decorations"); await shape.getByRole('button', { name: 'Move shape', exact: true }).focus(); await shape.getByRole('button', { name: 'Move shape', exact: true }).dblclick(); await expect(sidebar).toBeHidden();
   await shape.dblclick({ position: { x: 30, y: 90 } }); await expect(sidebar).toBeVisible(); await sidebar.getByRole('button', { name: 'Cancel', exact: true }).click();
   await expect(editor.locator(".talent-canvas__node")).toHaveCount(1); await expect(editor.locator(".talent-decorations")).toHaveCount(1);
   await editor.getByRole('button', { name: 'Save and close', exact: true }).click(); await expect(editor).toBeHidden();

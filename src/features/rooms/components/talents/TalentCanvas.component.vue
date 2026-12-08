@@ -14,10 +14,10 @@
     </div>
     <p v-if="regionId" class="pa-2">{{ t('talents.drawHint') }}</p>
     <div class="talent-canvas__viewport-frame">
-    <div ref="viewport" class="talent-canvas__viewport" tabindex="0" :aria-label="t('talents.canvas')" :class="{ 'talent-canvas__viewport--panning': isPanning }" @pointerdown="startCanvasGesture" @dblclick="createAtPointer" @contextmenu.prevent @wheel.prevent="onWheel" @keydown.esc="connectionEscape">
+    <div ref="viewport" class="talent-canvas__viewport" tabindex="0" :aria-label="t('talents.canvas')" :class="{ 'talent-canvas__viewport--panning': isPanning }" @pointerdown="startCanvasGesture" @pointermove="hoverLayerFrame" @pointerleave="layerHovered = false" @dblclick="createAtPointer" @contextmenu.prevent @wheel.prevent="onWheel" @keydown.esc="connectionEscape">
       <div class="talent-canvas__scroll-space" :style="{ '--talent-canvas-scroll-space-width': workspace.width + 'px', '--talent-canvas-scroll-space-height': workspace.height + 'px', '--talent-canvas-scroll-space-background-size': `${100 * zoom}px ${100 * zoom}px, ${100 * zoom}px ${100 * zoom}px, ${20 * zoom}px ${20 * zoom}px, ${20 * zoom}px ${20 * zoom}px`, '--talent-canvas-scroll-space-background-position': `${canvasPadding.x + offset.x * zoom}px ${canvasPadding.y + offset.y * zoom}px` }">
       <div class="talent-canvas__world" :style="{ '--talent-canvas-world-width': bounds.width + 'px', '--talent-canvas-world-height': bounds.height + 'px', '--talent-canvas-world-transform': `translate(${canvasPadding.x}px, ${canvasPadding.y}px) scale(${zoom})` }">
-        <TalentDecorations :decorations="decorations" :editable="editable" :offset="offset" :zoom="zoom" :snap="snapDecoration" @edit="emit('edit-decoration', $event)" @move="(id, x, y) => emit('move-decoration', id, x, y)" @resize="(id, width, height) => emit('resize-decoration', id, width, height)" @gesture-start="freezeForDecoration" @gesture-end="endDecorationGesture" />
+        <TalentDecorations :decorations="decorations" :selected-shapes="layerMemberIds" :editable="editable" :offset="offset" :zoom="zoom" :snap="snapDecoration" @edit="emit('edit-decoration', $event)" @move="(id, x, y) => emit('move-decoration', id, x, y)" @resize="(id, width, height) => emit('resize-decoration', id, width, height)" @gesture-start="freezeForDecoration" @gesture-end="endDecorationGesture" />
         <svg class="talent-canvas__connections" :width="bounds.width" :height="bounds.height" aria-hidden="true">
           <defs><marker :id="arrowId" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="currentColor" /></marker>
             <marker :id="arrowId + '-chevron'" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 1 1 L 9 5 L 1 9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></marker>
@@ -78,6 +78,20 @@
         </button>
         <button v-if="editable" v-for="side in connectorSides" :key="side" type="button" class="talent-canvas__node-connector" :class="{ 'talent-canvas__node-connector--active': connectionSource === node.id && sourceSide === side, 'talent-canvas__node-connector--target': connectionTarget === node.id && targetSide === side }" :data-node-id="node.id" :data-side="side" :style="{ '--talent-canvas-node-connector-left': connectorOffsets[side].x + 'px', '--talent-canvas-node-connector-top': connectorOffsets[side].y + 'px' }" :aria-label="t('talents.design.connectFrom') + ': ' + node.name + ' (' + t('talents.design.connectorSides.' + side) + ')'" :title="t('talents.design.connectorHint')" @pointerenter="hoverConnectionTarget(node.id, side)" @pointerdown="startConnection($event, node.id, side)" @click.stop.prevent="connectorClick($event, node.id, side)" />
         </div>
+        <div v-if="layerBounds" ref="layerFrame" class="talent-canvas__layer-frame"
+          :class="{ 'talent-canvas__layer-frame--hovered': layerHovered || movingLayer }"
+          :style="{
+            '--talent-layer-frame-left': layerBounds.x + offset.x + 'px',
+            '--talent-layer-frame-top': layerBounds.y + offset.y + 'px',
+            '--talent-layer-frame-width': layerBounds.width + 'px',
+            '--talent-layer-frame-height': layerBounds.height + 'px',
+          }">
+          <button type="button" class="talent-canvas__layer-move"
+            :aria-label="t('talents.layers.move')" :title="t('talents.layers.move')"
+            @pointerdown="startLayerMove" @keydown="moveLayerWithKeys">
+            <v-icon icon="mdi-cursor-move" size="16" />
+          </button>
+        </div>
       </div>
       </div>
     </div>
@@ -93,7 +107,7 @@
 <script setup lang="ts">
 import AppCloseButton from '@/shared/ui/AppCloseButton.vue';
 import { computed, ref, useId, onBeforeUnmount, onMounted, nextTick, watch } from 'vue';
-import { talentConnectionError, rankCost } from '@shared/rooms/talents';
+import { talentConnectionError, rankCost, orderedDecorations } from '@shared/rooms/talents';
 import { useI18n } from 'vue-i18n';
 
 import { talentColorStyle } from '@/features/rooms/components/talents/talent-colors';
@@ -101,9 +115,9 @@ import TalentImage from '@/features/rooms/components/talents/TalentImage.compone
 import TalentDecorations from '@/features/rooms/components/talents/TalentDecorations.component.vue';
 import TalentConnectionStyles from '@/features/rooms/components/talents/TalentConnectionStyles.component.vue';
 import TalentRequirements from '@/features/rooms/components/talents/TalentRequirements.component.vue';
-import type { TalentTree, TalentNode, TalentNodeState, TalentEdge, TalentConnectorSide, TalentConnectionStyle, TalentArrowStyle, TalentSubtree } from '@shared/rooms/talents.types';
-const props = defineProps<{ tree: TalentTree; roomId: string; editable?: boolean; selected?: string | null; regionId?: string | null; states?: Record<string, TalentNodeState>; linkedTrees?: TalentTree[] }>();
-const emit = defineEmits<{ select: [id: string]; 'open-tree': [id: string]; allocate: [id: string]; revert: [id: string]; move: [id: string, x: number, y: number]; region: [id: string, x: number, y: number, width: number, height: number]; create: [point?: { x: number; y: number }]; 'edit-node': [id: string]; 'edit-subtree': [id: string]; 'move-subtree': [id: string, dx: number, dy: number]; 'subtree-drag-start': [id: string]; 'subtree-drag-end': [id: string]; 'resize-subtree': [id: string, x: number, y: number, width: number, height: number]; connect: [parent: string, child: string, parentSide: TalentConnectorSide, childSide: TalentConnectorSide]; disconnect: [parent: string, child: string]; 'style-connection': [parent: string, child: string, style: TalentConnectionStyle | null]; 'arrow-connection': [parent: string, child: string, arrow: TalentArrowStyle | null]; 'create-decoration': [point: { x: number; y: number }]; 'edit-decoration': [id: string]; 'move-decoration': [id: string, x: number, y: number]; 'resize-decoration': [id: string, width: number, height: number] }>();
+import type { TalentTree, TalentNode, TalentNodeState, TalentEdge, TalentConnectorSide, TalentConnectionStyle, TalentArrowStyle, TalentSubtree, TalentDecoration } from '@shared/rooms/talents.types';
+const props = defineProps<{ tree: TalentTree; roomId: string; editable?: boolean; selectedLayer?: string | null; selected?: string | null; regionId?: string | null; states?: Record<string, TalentNodeState>; linkedTrees?: TalentTree[] }>();
+const emit = defineEmits<{ select: [id: string]; 'open-tree': [id: string]; allocate: [id: string]; revert: [id: string]; move: [id: string, x: number, y: number]; region: [id: string, x: number, y: number, width: number, height: number]; create: [point?: { x: number; y: number }]; 'edit-node': [id: string]; 'edit-subtree': [id: string]; 'move-subtree': [id: string, dx: number, dy: number]; 'subtree-drag-start': [id: string]; 'subtree-drag-end': [id: string]; 'resize-subtree': [id: string, x: number, y: number, width: number, height: number]; connect: [parent: string, child: string, parentSide: TalentConnectorSide, childSide: TalentConnectorSide]; disconnect: [parent: string, child: string]; 'style-connection': [parent: string, child: string, style: TalentConnectionStyle | null]; 'arrow-connection': [parent: string, child: string, arrow: TalentArrowStyle | null]; 'create-decoration': [point: { x: number; y: number }]; 'edit-decoration': [id: string]; 'move-decoration': [id: string, x: number, y: number]; 'move-layer': [positions: { id: string; x: number; y: number }[]]; 'resize-decoration': [id: string, width: number, height: number] }>();
 const { t } = useI18n(); const arrowId = useId();
 const zoom = ref(1), viewport = ref<HTMLElement>();
 const isPanning = ref(false), draggingSubtree = ref<string | null>(null), resizingSubtree = ref<string | null>(null);
@@ -125,7 +139,32 @@ type SubtreeBounds = { x: number; y: number; width: number; height: number };
 const minimumZoom = computed(() => props.editable ? .25 : .01);
 const navigationPadding = computed(() => props.editable ? 1600 : 0);
 const visibleNodes = computed(() => props.tree.nodes.filter(n => props.editable || !props.states?.[n.id]?.hidden));
-const decorations = computed(() => props.tree.decorations ?? []);
+const decorations = computed(() => orderedDecorations(props.tree));
+const layerMemberIds = computed(() => {
+  const layer = props.editable && props.tree.decorationStack?.find(entry => entry.type === 'layer' && entry.id === props.selectedLayer);
+  return new Set(layer && layer.type === 'layer' ? layer.shapeIds : []);
+});
+const layerMembers = computed(() => decorations.value.filter(shape => layerMemberIds.value.has(shape.id)));
+const layerBounds = computed(() => {
+  if (!layerMembers.value.length) return null;
+  const frames = layerMembers.value.map(decorationBounds);
+  const x = Math.min(...frames.map(frame => frame.x));
+  const y = Math.min(...frames.map(frame => frame.y));
+  return {
+    x, y,
+    width: Math.max(...frames.map(frame => frame.x + frame.width)) - x,
+    height: Math.max(...frames.map(frame => frame.y + frame.height)) - y,
+  };
+});
+const layerFrame = ref<HTMLElement>();
+const layerHovered = ref(false);
+const movingLayer = ref(false);
+watch(() => props.selectedLayer, () => { layerHovered.value = false; });
+function hoverLayerFrame(event: PointerEvent) {
+  const box = layerFrame.value?.getBoundingClientRect();
+  layerHovered.value = !!box && event.clientX >= box.left && event.clientX <= box.right
+    && event.clientY >= box.top && event.clientY <= box.bottom;
+}
 const unlockedPaths = computed(() => props.editable ? [] : (props.linkedTrees ?? []).filter(tree => tree.id !== props.tree.id).map(tree => ({ tree, sources: visibleNodes.value.filter(node => node.linkedTreeId === tree.id && (props.states?.[node.id]?.level ?? 0) > 0) })).filter(path => path.sources.length));
 const hoveredNode = ref<string | null>(null), focusedNode = ref<string | null>(null);
 const highlightedRequirements = computed(() => {
@@ -147,10 +186,18 @@ const centerSnap = ref<{ region: TalentSubtree; vertical: boolean; horizontal: b
 const canvasSubtrees = computed(() => snapRegions.value ?? props.tree.subtrees);
 const viewportSize = ref({ width: 600, height: 420 });
 const frozenContent = ref<{ minX: number; minY: number; maxX: number; maxY: number } | null>(null);
+function decorationBounds(shape: TalentDecoration) {
+  const angle = (shape.rotation ?? 0) * Math.PI / 180;
+  const cos = Math.abs(Math.cos(angle)), sin = Math.abs(Math.sin(angle));
+  // Include both the rotated artwork and the original frame for text and handles.
+  const width = Math.max(Number(shape.width), shape.width * cos + shape.height * sin);
+  const height = Math.max(Number(shape.height), shape.width * sin + shape.height * cos);
+  return { x: shape.x - (width - shape.width) / 2, y: shape.y - (height - shape.height) / 2, width, height };
+}
 const content = computed(() => {
   if (frozenContent.value) return frozenContent.value;
   const regions: { x: number; y: number; width: number; height: number }[] = [...canvasSubtrees.value];
-  regions.push(...decorations.value);
+  regions.push(...decorations.value.map(decorationBounds));
   const items = [...visibleNodes.value];
   const minX = Math.min(...(props.editable ? [0] : []), ...items.map(n => n.x), ...regions.map(r => r.x));
   const minY = Math.min(...(props.editable ? [0] : []), ...items.map(n => n.y), ...regions.map(r => r.y));
@@ -295,6 +342,56 @@ function releaseFrozenContent() {
   const left = el?.scrollLeft ?? 0, top = el?.scrollTop ?? 0;
   frozenContent.value = null;
   void nextTick(() => el?.scrollTo({ left: left + canvasPadding.value.x + offset.value.x * zoom.value - x, top: top + canvasPadding.value.y + offset.value.y * zoom.value - y }));
+}
+function emitLayerPositions(members: Pick<TalentDecoration, 'id' | 'x' | 'y'>[], dx: number, dy: number) {
+  // Bound the translation once so all members keep their relative positions.
+  const x = Math.max(-100000 - Math.min(...members.map(shape => shape.x)), Math.min(dx, 100000 - Math.max(...members.map(shape => shape.x))));
+  const y = Math.max(-100000 - Math.min(...members.map(shape => shape.y)), Math.min(dy, 100000 - Math.max(...members.map(shape => shape.y))));
+  emit('move-layer', members.map(shape => ({ id: shape.id, x: shape.x + x, y: shape.y + y })));
+}
+function startLayerMove(event: PointerEvent) {
+  if (!layerBounds.value || event.button !== 0 || !event.isPrimary) return;
+  const frame = layerBounds.value;
+  event.preventDefault();
+  event.stopPropagation();
+  freezeForDecoration();
+  movingLayer.value = true;
+  const members = layerMembers.value.map(({ id, x, y }) => ({ id, x, y }));
+  const { clientX, clientY, pointerId } = event;
+  const scale = zoom.value;
+  let started = false;
+  function move(next: PointerEvent) {
+    if (next.pointerId !== pointerId) return;
+    const dx = next.clientX - clientX, dy = next.clientY - clientY;
+    if (!started && Math.hypot(dx, dy) < 3) return;
+    started = true;
+    const point = snapPosition(frame.x + dx / scale, frame.y + dy / scale, frame.width, frame.height);
+    emitLayerPositions(members, point.x - frame.x, point.y - frame.y);
+  }
+  function stop(next: PointerEvent) { if (next.pointerId === pointerId) end(); }
+  function end() {
+    window.removeEventListener('pointermove', move);
+    window.removeEventListener('pointerup', stop);
+    window.removeEventListener('pointercancel', stop);
+    window.removeEventListener('blur', end);
+    cleanup = () => {};
+    movingLayer.value = false;
+    endDecorationGesture();
+  }
+  window.addEventListener('pointermove', move);
+  window.addEventListener('pointerup', stop);
+  window.addEventListener('pointercancel', stop);
+  window.addEventListener('blur', end);
+  cleanup = end;
+}
+function moveLayerWithKeys(event: KeyboardEvent) {
+  const delta = ({ ArrowLeft: [-20, 0], ArrowRight: [20, 0], ArrowUp: [0, -20], ArrowDown: [0, 20] } as Record<string, [number, number]>)[event.key];
+  if (!delta || !layerMembers.value.length || movingLayer.value) return;
+  event.preventDefault();
+  event.stopPropagation();
+  freezeForDecoration();
+  emitLayerPositions(layerMembers.value, ...delta);
+  endDecorationGesture();
 }
 function startDrag(event: PointerEvent, node: TalentNode) {
   if (!props.editable || event.button !== 0 || connectionSource.value) return;

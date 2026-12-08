@@ -2,24 +2,39 @@
   position: absolute;
   pointer-events: none;
   color: rgba(var(--shape-rgb),.95);
+  // The transformed canvas isolates these negative ranks beneath nodes and controls.
+  // Leave the shape container unstacked so its editor handles can paint above the artwork.
   &__decoration-background {
     position: absolute;
     inset: 0;
     width: 100%;
     height: 100%;
-    z-index: 0;
+    z-index: var(--talent-decoration-artwork-z);
     overflow: visible;
+    // Rotate after the SVG has been sized to the shape's width and height.
+    transform-origin: center;
+    transform: rotate(var(--talent-decoration-rotation, 0deg));
   }
   &__decoration-background > g > * {
-    fill: rgba(var(--shape-rgb),.08);
+    fill: rgba(var(--shape-rgb), var(--talent-decoration-fill-opacity));
     stroke: rgba(var(--shape-rgb),.65);
     stroke-width: 1.5;
     vector-effect: non-scaling-stroke;
   }
+  &__decoration-background > g > polyline {
+    fill: none;
+  }
+  &__decoration-background > g > .talent-decorations__center-lines {
+    fill: none;
+    stroke: rgba(var(--shape-rgb), .55);
+    stroke-width: 1;
+    pointer-events: none;
+  }
   &__decoration-text {
+    color: var(--talent-decoration-label-color);
     position: absolute;
     inset: 0;
-    z-index: 0;
+    z-index: var(--talent-decoration-artwork-z);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -58,6 +73,7 @@
     max-width: 48%;
     max-height: 40%;
   }
+  &--editable,
   &--editable .talent-decorations__decoration-background {
     pointer-events: auto;
   }
@@ -68,6 +84,16 @@
     right: 4px;
     display: flex;
     gap: 3px;
+    opacity: 0;
+    pointer-events: none;
+  }
+  &:hover > .talent-decorations__decoration-actions,
+  &:focus-within > .talent-decorations__decoration-actions {
+    opacity: 1;
+  }
+  &:hover .talent-decorations__decoration-control,
+  &:focus-within .talent-decorations__decoration-control {
+    pointer-events: auto;
   }
   &__decoration-control {
     display: grid;
@@ -78,7 +104,7 @@
     border-radius: 7px;
     background: rgb(var(--v-theme-surface));
     color: rgba(var(--shape-rgb),.95);
-    pointer-events: auto;
+    pointer-events: none;
     touch-action: none;
     cursor: grab;
   }
@@ -234,4 +260,9 @@
     font-style: var(--talent-decorations-decoration-text-font-style);
     text-decoration: var(--talent-decorations-decoration-text-text-decoration);
   }
+}
+
+.talent-decorations--layer-member .talent-decorations__decoration-background > g > :not(.talent-decorations__center-lines) {
+  stroke: rgb(var(--v-theme-primary));
+  stroke-width: 2;
 }

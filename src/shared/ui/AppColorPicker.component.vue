@@ -1,6 +1,6 @@
 <template>
   <v-menu v-if="!inline" v-model="open" :close-on-content-click="false" location="bottom end" :offset="10" max-width="300">
-    <template #activator="{ props: activator }"><v-btn v-bind="activator" class="app-color-picker__app-color-trigger" variant="tonal" :disabled="disabled" :aria-label="label" :title="label"><span class="app-color-picker__app-color-dot" :style="{ '--app-color-picker-app-color-dot-background': modelValue }" /><v-icon icon="mdi-palette-outline" size="21" /></v-btn></template>
+    <template #activator="{ props: activator }"><slot name="activator" :props="activator"><v-btn v-bind="activator" class="app-color-picker__app-color-trigger" variant="tonal" :disabled="disabled" :aria-label="label" :title="label"><span class="app-color-picker__app-color-dot" :style="{ '--app-color-picker-app-color-dot-background': modelValue }" /><v-icon icon="mdi-palette-outline" size="21" /></v-btn></slot></template>
     <div class="app-color-picker__app-color-panel" @keydown.esc.stop="open = false">
       <ColorPanel />
     </div>

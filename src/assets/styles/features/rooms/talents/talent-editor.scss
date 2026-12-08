@@ -270,12 +270,16 @@
     font-size: 10px;
     color: var(--talent-muted);
   }
-  &__context-fields > .talent-editor__inspector-section {
+  &__context-fields > .talent-editor__inspector-section,
+  &__shape-fields > .talent-editor__inspector-section {
     padding: 0 0 20px;
     margin-bottom: 16px;
   }
   &__context-fields :deep(.v-expansion-panel__shadow) {
     display: none;
+  }
+  &__shape-fields > .talent-editor__inspector-section {
+    padding-bottom: 0;
   }
   &__context-fields :deep(.v-expansion-panel-title) {
     font-size: 13px;

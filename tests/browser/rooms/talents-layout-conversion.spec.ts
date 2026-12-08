@@ -27,7 +27,8 @@ for (const layout of ['classic', 'centered']) {
       const shape = editor.locator('[data-decoration-id="converted-hub"]');
       await expect(shape).toHaveCSS('width', '160px'); await expect(shape).toHaveCSS('height', '80px');
       await expect(shape).toContainText('Old center');
-      await expect(shape.getByRole('button', { name: 'Move shape', exact: true })).toBeVisible();
+      await shape.getByRole('button', { name: 'Edit shape', exact: true }).focus();
+      await expect(shape.locator('.talent-decorations__decoration-actions')).toHaveCSS('opacity', '1');
       await shape.getByRole('button', { name: 'Edit shape', exact: true }).click();
       const fields = page.getByRole('dialog', { name: 'Edit shape', exact: true });
       await fields.getByLabel('Shape text', { exact: true }).fill('Converted shape');
